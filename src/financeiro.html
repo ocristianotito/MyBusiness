@@ -729,7 +729,7 @@ function mhtml(){
   ${f('data','Data do fechamento',x.data||'','full','Ex.: 08/01')}
   <label>Modelo do convite (Orçamentos)<select id="p-modelo">${S.orc.models.map(m=>`<option value="${m.id}"${m.id===mid0?' selected':''}>${esc(m.nome)}</option>`).join('')}</select></label>${f('qtd','Quantidade de convites',nz(x.qtd))}
   <div style="grid-column:1/-1"><button class="btn ghost sm" style="margin:0" data-act="calcparc">Calcular valor total pelo orçamento</button><p class="note" id="p-hint" style="margin:6px 0 0">Se a quantidade ficar vazia, usa luxo + simplificado. Se o valor total já tiver sido digitado, o sistema pergunta antes de substituir.</p></div>
-  ${f('total','Valor total (R$)',nz(x.total))}${f('rec','Valor recebido (R$)',nz(x.rec))}<label class="full">Custo (R$) · soma das saídas desta turma<input id="p-custo" readonly class="ro" value="${fmtIn(nz(x.custo))}"><small class="note">Para mudar, lance as saídas desta turma em <b>Entradas e saídas</b>.</small></label>${window.__pedidoCampo?window.__pedidoCampo(x,'p-ped'):''}
+  ${f('total','Valor total (R$)',nz(x.total))}${f('rec','Valor recebido (R$)',nz(x.rec))}<label class="full">Custo (R$) · soma das saídas desta turma<input id="p-custo" readonly class="ro" value="${fmtIn(nz(x.custo))}"><small class="note">Para mudar, lance as saídas desta turma em <b>Entradas e saídas</b>.</small></label>${window.__saidasCampo?window.__saidasCampo(x,'p'):''}${window.__pedidoCampo?window.__pedidoCampo(x,'p-ped'):''}
   ${f('form','Formandos',nz(x.form))}${f('luxo','Convites luxo',nz(x.luxo))}${f('simp','Convites simplificado',nz(x.simp))}${f('foto','Fotos',nz(x.foto))}
   ${f('unit','Valor unitário luxo (R$)',nz(x.unit))}${f('ent','Entrada combinada (%)',nz(x.ent))}${f('entv','Valor da entrada (R$), vazio usa o %',nz(x.entv))}</div>
   <p class="note">O valor a receber, o percentual, a etapa, o valor da entrada, o ticket por formando, o lucro previsto e a margem são calculados automaticamente. O cartão só entra no Financeiro quando o valor total é preenchido. O ano define em qual grupo o cartão aparece.</p>
@@ -737,7 +737,7 @@ function mhtml(){
  const x=S.turmas.find(t=>t.id===modal.id);if(!x)return'';
  const head=`<h2>${esc(x.curso)} · ${esc(x.per)}</h2><div class="sub">${esc(x.lista)}</div>`;
  if(modal.t==='edit'){
-  return `<div class="ov"><div class="dlg">${head}<div class="fg"><label class="full">Custo da turma (R$) · soma das saídas desta turma<input id="ed-custo" readonly class="ro" value="${x.custo?fin(x.custo):''}" title="Para mudar, lance ou edite as saídas da turma em Financeiro → Entradas e saídas"><small class="note">Para mudar, lance ou edite as saídas desta turma em <b>Entradas e saídas</b> (gráfica, fotografia, acrílico…).</small></label>${window.__pedidoCampo?window.__pedidoCampo(x,'ed-ped'):''}<label>Entrada combinada (%)<input id="ed-pe" inputmode="decimal" value="${x.pe?fin(x.pe):''}"></label><label>Valor da entrada (R$)<input id="ed-entv" inputmode="decimal" value="${x.entv>0?fin(x.entv):''}" placeholder="${(x.alunos&&x.alunos.length)?fin(lres(x).ent):''}"></label></div>
+  return `<div class="ov"><div class="dlg">${head}<div class="fg"><label class="full">Custo da turma (R$) · soma das saídas desta turma<input id="ed-custo" readonly class="ro" value="${x.custo?fin(x.custo):''}" title="Para mudar, lance ou edite as saídas da turma em Financeiro → Entradas e saídas"><small class="note">Para mudar, lance ou edite as saídas desta turma em <b>Entradas e saídas</b> (gráfica, fotografia, acrílico…).</small></label>${window.__saidasCampo?window.__saidasCampo(x,'t'):''}${window.__pedidoCampo?window.__pedidoCampo(x,'ed-ped'):''}<label>Entrada combinada (%)<input id="ed-pe" inputmode="decimal" value="${x.pe?fin(x.pe):''}"></label><label>Valor da entrada (R$)<input id="ed-entv" inputmode="decimal" value="${x.entv>0?fin(x.entv):''}" placeholder="${(x.alunos&&x.alunos.length)?fin(lres(x).ent):''}"></label></div>
   <p class="note">Valor da entrada: se ficar vazio, usa a soma da coluna Entrada da lista (ou o percentual, quando não há lista). Digite um valor para ajustar, por exemplo quando algum formando não deu a entrada. A entrada de cada formando se edita na própria lista.</p></div>
   <p class="note">Lucro previsto = valor total − custo da turma. O valor total, o recebido, as quantidades e o número de formandos vêm da lista de formandos (botão "Abrir lista").</p>
   <div class="acts"><button class="btn ghost" data-act="close">Cancelar</button><button class="btn ghost" data-act="lista" data-id="${x.id}">Abrir lista</button><button class="btn" data-act="saveed">Salvar</button></div></div></div>`}
@@ -871,7 +871,7 @@ document.addEventListener('click',e=>{
   if(x){x.custo=isNaN(cv)?0:cv;const pe2=document.getElementById('ed-pe'),en2=document.getElementById('ed-entv'),pv=pe2?num(pe2.value):NaN,ev2=en2?num(en2.value):NaN;
   if(!isNaN(pv)&&(pv<0||pv>100)){alert('A entrada combinada deve ficar entre 0 e 100%.');return}
   if(!isNaN(ev2)&&ev2<0){alert('O valor da entrada não pode ser negativo.');return}
-  if(pe2)x.pe=isNaN(pv)?0:pv;if(en2)x.entv=isNaN(ev2)?0:ev2;const pd=document.getElementById('ed-ped');if(pd)x.pedido=pd.value}
+  if(pe2)x.pe=isNaN(pv)?0:pv;if(en2)x.entv=isNaN(ev2)?0:ev2;const pd=document.getElementById('ed-ped');if(pd)x.pedido=pd.value;if(window.__saidasSalvar)window.__saidasSalvar('t',x)}
   modal=null}
  if(a==='saveparc'){
   const gt=k=>document.getElementById('p-'+k).value.trim(),g=k=>num(gt(k));
@@ -899,6 +899,7 @@ document.addEventListener('click',e=>{
   dados.total=T;dados.rec=R0;dados.auto=auto;dados.calc=calc;
   if(modal.id==null)S.parc.push(Object.assign({id:Date.now()},dados));
   else Object.assign(S.parc.find(p=>p.id===modal.id),dados);
+  if(window.__saidasSalvar)window.__saidasSalvar('p',modal.id==null?S.parc[S.parc.length-1]:S.parc.find(p=>p.id===modal.id));
   modal=null}
 
  /* despesas */

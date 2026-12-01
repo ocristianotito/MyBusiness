@@ -303,5 +303,11 @@ rep("  if(pe2)x.pe=isNaN(pv)?0:pv;if(en2)x.entv=isNaN(ev2)?0:ev2}",
 rep("modelo:mid,qtd:isNaN(qv)||qv<0?0:Math.round(qv)};",
     "modelo:mid,qtd:isNaN(qv)||qv<0?0:Math.round(qv)};const pd=document.getElementById('p-ped');if(pd)dados.pedido=pd.value;")
 rep("Total = convite unitário × quantidade + Vegetal + Família + Layout", "Total = convite unitário × quantidade + Layout")
+# Saídas por item da turma (pedido do dono): convites luxo, simplificado, fotos, vegetal, foto família e acrílico.
+# O bloco vem de fluxo.js (window.__saidasCampo) e cada valor vira uma saída ligada à turma (window.__saidasSalvar).
+rep("${window.__pedidoCampo?window.__pedidoCampo(x,'p-ped'):''}", "${window.__saidasCampo?window.__saidasCampo(x,'p'):''}${window.__pedidoCampo?window.__pedidoCampo(x,'p-ped'):''}")
+rep("${window.__pedidoCampo?window.__pedidoCampo(x,\'ed-ped\'):\'\'}", "${window.__saidasCampo?window.__saidasCampo(x,\'t\'):\'\'}${window.__pedidoCampo?window.__pedidoCampo(x,\'ed-ped\'):\'\'}")
+rep("const pd=document.getElementById('ed-ped');if(pd)x.pedido=pd.value}", "const pd=document.getElementById('ed-ped');if(pd)x.pedido=pd.value;if(window.__saidasSalvar)window.__saidasSalvar('t',x)}")
+rep("  else Object.assign(S.parc.find(p=>p.id===modal.id),dados);", "  else Object.assign(S.parc.find(p=>p.id===modal.id),dados);\n  if(window.__saidasSalvar)window.__saidasSalvar('p',modal.id==null?S.parc[S.parc.length-1]:S.parc.find(p=>p.id===modal.id));")
 (root / 'src' / 'financeiro.html').write_text(doc, encoding='utf-8')
 print('ok', len(doc))

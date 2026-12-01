@@ -459,3 +459,9 @@ body.fin .oacgrp{flex-wrap:nowrap}body.fin .orow .oacgrp label.oacbox{flex:0 0 a
 /* foto família: só frente / frente e verso (caixinha compacta) */
 body.fin .oacbox select,body.fin .opext select{width:auto!important;min-width:0!important;height:auto!important;padding:3px 6px!important;font-size:12px!important;margin:0!important;border-radius:6px}
 body.fin .opext label{white-space:nowrap}
+/* janela da turma: saídas por item */
+body.fin .sitens{grid-column:1/-1;border:1px solid var(--c-bd);border-radius:var(--r-ctl);padding:12px;background:var(--c-sunk);display:flex;flex-direction:column;gap:6px}
+body.fin .sigrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:4px}
+body.fin .sigrid label small{color:var(--c-mu);font-weight:400}body.fin .sigrid .siun{display:block;min-height:15px;font-size:11px}
+body.fin .sitot{font-size:13px}body.fin .sitot b{color:#F87168}
+body.fin .siantes{grid-column:1/-1}

@@ -339,6 +339,41 @@
   }
   document.addEventListener('DOMContentLoaded', () => { lerPedidos().then(() => { try { if (ligarPedidos()) save(); } catch (er) {} if (typeof render === 'function') render(); }); });
 
+  /* ===== saídas por item da turma (pedido do dono): luxo, simplificado, fotos, vegetal, foto família, acrílico =====
+     Cada valor preenchido na janela da turma vira uma saída ligada a ela (auto 'si:<ref>:<item>', categoria = item),
+     editável também em Entradas e saídas. O custo da turma é a soma das saídas ligadas (recalcCusto). */
+  const ITENS_S = [['luxo', 'Convites luxo'], ['simp', 'Convites simplificado'], ['foto', 'Fotos'], ['veg', 'Vegetal'], ['fam', 'Foto família'], ['acril', 'Acrílico']];
+  const qtdItem = (x, k) => k === 'luxo' ? +x.luxo || 0 : k === 'simp' ? +x.simp || 0 : k === 'foto' ? +x.foto || 0 : (+x.qtd || 0) || ((+x.luxo || 0) + (+x.simp || 0));
+  window.__saidasCampo = (x, kind) => {
+    const ref = x && x.id != null ? kind + ':' + x.id : '', c = cx();
+    const val = (k) => { const m = ref && c.mov.find((v) => v.auto === 'si:' + ref + ':' + k); return m ? +m.valor || 0 : 0; };
+    const ck = (kind === 't' ? 'ct:' : 'cp:') + (x && x.id), antes = ref ? c.mov.find((v) => v.auto === ck) : null;
+    const outras = ref ? ligadas(ref).filter((m) => !/^si:/.test(m.auto || '') && m !== antes).reduce((t, m) => t + (+m.valor || 0), 0) : 0;
+    return `<div class="full sitens" data-sioutras="${outras}"><b>Saídas desta turma</b><small class="note">Quanto saiu (valor total) para cada item. Cada valor vira uma saída em <b>Entradas e saídas</b>, ligada a esta turma, e entra no custo.</small>
+      <div class="sigrid">${ITENS_S.map(([k, n]) => { const q = qtdItem(x, k), v = val(k); return `<label>${n}${q ? ` <small>· ${q} un.</small>` : ''}<input id="si-${k}" data-siq="${q}" inputmode="decimal" value="${v ? fmtV(v) : ''}" placeholder="R$ 0,00"><small class="siun">${v && q ? BRL(v / q) + ' por unidade' : ''}</small></label>`; }).join('')}${antes ? `<label class="siantes">Custo informado antes <small>(sem detalhe · zere se for detalhar nos itens)</small><input id="si-antes" inputmode="decimal" value="${fmtV(+antes.valor || 0)}"></label>` : ''}</div>
+      <div class="sitot">Custo da turma depois de salvar: <b id="si-tot">${BRL(outras + (antes ? +antes.valor || 0 : 0) + ITENS_S.reduce((t, [k]) => t + val(k), 0))}</b>${outras ? ` <small>(inclui ${BRL(outras)} de outras saídas desta turma)</small>` : ''}</div></div>`;
+  };
+  document.addEventListener('input', (e) => {
+    const t = e.target; if (!t.id || t.id.indexOf('si-') !== 0) return;
+    const box = t.closest('.sitens'); if (!box) return;
+    const v = parseV(t.value) || 0, q = +t.dataset.siq || 0, un = t.parentElement.querySelector('.siun'); if (un) un.textContent = v && q ? BRL(v / q) + ' por unidade' : '';
+    const tot = (+box.dataset.sioutras || 0) + [...box.querySelectorAll('input[id^="si-"]')].reduce((s2, i) => s2 + (parseV(i.value) || 0), 0);
+    const el = box.querySelector('#si-tot'); if (el) el.textContent = BRL(tot);
+  });
+  window.__saidasSalvar = (kind, x) => {
+    if (!x || x.id == null || !document.getElementById('si-luxo')) return;
+    const ref = kind + ':' + x.id, c = cx(), nome = kind === 't' ? nomeT(x) : (x.nome || 'Turma de parceiro');
+    ITENS_S.forEach(([k, n]) => {
+      const el = document.getElementById('si-' + k); if (!el) return;
+      const v = parseV(el.value) || 0, chave = 'si:' + ref + ':' + k, m = c.mov.find((y) => y.auto === chave);
+      if (m) { if (v > 0) { m.valor = v; m.desc = n + ' · ' + nome; } else c.mov.splice(c.mov.indexOf(m), 1); }
+      else if (v > 0) c.mov.push({ id: uid(), tipo: 's', grupo: 'graficas', desc: n + ' · ' + nome, valor: v, dia: new Date().getDate(), mes: ymNow(), pago: false, turmaId: '', para: '', cat: n, ref, auto: chave });
+    });
+    const ea = document.getElementById('si-antes'), ck = (kind === 't' ? 'ct:' : 'cp:') + x.id, ma = c.mov.find((y) => y.auto === ck);
+    if (ea && ma) { const v = parseV(ea.value) || 0; if (v > 0) ma.valor = v; else c.mov.splice(c.mov.indexOf(ma), 1); }
+    recalcCusto(ref);
+  };
+
   /* ===== aba Financeiro (resultado das turmas e parceiros), no mesmo estilo da Visão do mês ===== */
   /* parceiro padrão: na Cristiano Convites, as turmas de parceiro vêm do cerimonial OLIMPO */
   function parceiroPadrao() {
