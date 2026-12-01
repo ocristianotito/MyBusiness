@@ -465,3 +465,5 @@ body.fin .sigrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:
 body.fin .sigrid label small{color:var(--c-mu);font-weight:400}body.fin .sigrid .siun{display:block;min-height:15px;font-size:11px}
 body.fin .sitot{font-size:13px}body.fin .sitot b{color:#F87168}
 body.fin .siantes{grid-column:1/-1}
+/* janelas compridas do Financeiro: os botões (Salvar, Cancelar…) ficam fixos no rodapé, sempre à vista */
+body.fin .dlg>.acts,body.fin .dlg .acts:last-child{position:sticky;bottom:-22px;z-index:2;background:var(--c-card);margin:14px -22px -22px;padding:12px 22px 16px;border-top:1px solid var(--c-bd);border-radius:0 0 14px 14px}
