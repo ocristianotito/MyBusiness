@@ -337,7 +337,8 @@
     (S.parc || []).forEach((p) => { if (p.pedido || p.pedTentou) return; p.pedTentou = 1; const id = porNome.get(normT(p.nome)); if (id) p.pedido = id; mud = true; });
     return mud;
   }
-  document.addEventListener('DOMContentLoaded', () => { lerPedidos().then(() => { try { if (ligarPedidos()) save(); } catch (er) {} if (typeof render === 'function') render(); }); });
+  // sem redesenhar a tela se uma janela estiver aberta (o que estava sendo digitado nela se perderia)
+  document.addEventListener('DOMContentLoaded', () => { lerPedidos().then(() => { try { if (ligarPedidos()) save(); } catch (er) {} if (typeof render === 'function' && !document.querySelector('.ov')) render(); }); });
 
   /* ===== saídas por item da turma (pedido do dono): luxo, simplificado, fotos, vegetal, foto família, acrílico =====
      Cada valor preenchido na janela da turma vira uma saída ligada a ela (auto 'si:<ref>:<item>', categoria = item),
@@ -350,7 +351,7 @@
     const ck = (kind === 't' ? 'ct:' : 'cp:') + (x && x.id), antes = ref ? c.mov.find((v) => v.auto === ck) : null;
     const outras = ref ? ligadas(ref).filter((m) => !/^si:/.test(m.auto || '') && m !== antes).reduce((t, m) => t + (+m.valor || 0), 0) : 0;
     return `<div class="full sitens" data-sioutras="${outras}"><b>Saídas desta turma</b><small class="note">Quanto saiu (valor total) para cada item. Cada valor vira uma saída em <b>Entradas e saídas</b>, ligada a esta turma, e entra no custo.</small>
-      <div class="sigrid">${ITENS_S.map(([k, n]) => { const q = qtdItem(x, k), v = val(k); return `<label>${n}${q ? ` <small>· ${q} un.</small>` : ''}<input id="si-${k}" data-siq="${q}" inputmode="decimal" value="${v ? fmtV(v) : ''}" placeholder="R$ 0,00"><small class="siun">${v && q ? BRL(v / q) + ' por unidade' : ''}</small></label>`; }).join('')}${antes ? `<label class="siantes">Custo informado antes <small>(sem detalhe · zere se for detalhar nos itens)</small><input id="si-antes" inputmode="decimal" value="${fmtV(+antes.valor || 0)}"></label>` : ''}</div>
+      <div class="sigrid">${ITENS_S.map(([k, n]) => { const q = qtdItem(x, k), v = val(k); return `<label>${n}${q ? ` <small>· ${q} un.</small>` : ''}<input type="text" id="si-${k}" data-siq="${q}" inputmode="decimal" autocomplete="off" value="${v ? fmtV(v) : ''}" placeholder="R$ 0,00"><small class="siun">${v && q ? BRL(v / q) + ' por unidade' : ''}</small></label>`; }).join('')}${antes ? `<label class="siantes">Custo informado antes <small>(sem detalhe · zere se for detalhar nos itens)</small><input type="text" id="si-antes" inputmode="decimal" autocomplete="off" value="${fmtV(+antes.valor || 0)}"></label>` : ''}</div>
       <div class="sitot">Custo da turma depois de salvar: <b id="si-tot">${BRL(outras + (antes ? +antes.valor || 0 : 0) + ITENS_S.reduce((t, [k]) => t + val(k), 0))}</b>${outras ? ` <small>(inclui ${BRL(outras)} de outras saídas desta turma)</small>` : ''}</div></div>`;
   };
   document.addEventListener('input', (e) => {
