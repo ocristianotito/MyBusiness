@@ -484,3 +484,8 @@ body.fin .dlg>.acts,body.fin .dlg .acts:last-child{position:sticky;bottom:-22px;
 .kml{display:flex;gap:6px;align-items:center}.kml .linkrow{flex:1;min-width:0;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .kml .xdel{flex-shrink:0}
 .kmadd{display:grid;grid-template-columns:1fr 1.3fr auto;gap:6px;margin-top:4px}.kmadd .btn{margin:0}
+/* Demandas: abas Convites / Outros clientes (topo da coluna da esquerda) */
+.dmarea{display:flex;gap:3px;background:var(--c-sunk);border:1px solid var(--c-bd);border-radius:var(--r-ctl);padding:3px;margin:4px 10px 12px}
+.dmarea button{flex:1;background:none;border:0;color:var(--c-mu);border-radius:6px;padding:7px 3px;font:inherit;font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap}
+.dmarea button.on{background:var(--c-teal);color:#06201f}
+.cardk .foot{flex-wrap:wrap}.cardk .chip.mesx{white-space:normal;text-align:left}

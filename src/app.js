@@ -22,11 +22,14 @@ const MESL=['janeiro','fevereiro','março','abril','maio','junho','julho','agost
 /* ===== estado ===== */
 let cfg=null,cards=new Map(),events=new Map(),clients=new Map(),contracts=new Map(),modal=null,dragId=null,view='quadro',curModule='dashboard';
 const F={q:'',r:'',p:'',e:'',late:false,hide:false,st:'',cli:''};
+
 const sortL={k:'colacao',dir:1};
 const pref=(k,d)=>{try{const v=localStorage.getItem('pref_'+k);return v==null?d:JSON.parse(v)}catch(e){return d}};
 const setPref=(k,v)=>{try{localStorage.setItem('pref_'+k,JSON.stringify(v))}catch(e){}};
 try{localStorage.removeItem('pref_folded')}catch(e){}   /* colunas recolhidas saíram na 1.2.4 */
-let ovRange=pref('ovRange',30),ovSemData=false;if(![7,30,90].includes(ovRange))ovRange=30;
+let ovRange=pref('ovRange',30),ovSemData=false;
+/* Demandas em duas abas: Convites (formaturas, parceiros) e Outros clientes (clientes de serviços, etapa MÍDIA SOCIAL) */
+let demArea=pref('demArea','conv');if(![7,30,90].includes(ovRange))ovRange=30;
 
 /* ===== utilidades ===== */
 const $=id=>document.getElementById(id);
@@ -240,7 +243,15 @@ async function init(){
 }
 
 /* ===== filtros ===== */
+const colMidia=()=>(C().cols.find(x=>semAc(x.name)==='MIDIA SOCIAL')||{}).id||'';
+function ehOutro(card){const cl=card.clientId&&clients.get(card.clientId);if(cl&&cl.tipo==='servico')return true;if(card.postKey)return true;const m=colMidia();return !!m&&card.col===m}
+const daArea=card=>(demArea==='outros')===ehOutro(card);
+/* etapas que aparecem na aba: Convites sem a MÍDIA SOCIAL; Outros clientes com ela, ENTREGUES e as que tiverem pedidos dessa aba */
+function colsArea(){const m=colMidia(),en=colEnt(),cs=C().cols;
+ if(demArea!=='outros')return cs.filter(c=>c.id!==m||[...cards.values()].some(x=>colOf(x)===m&&!ehOutro(x)));
+ return cs.filter(c=>c.id===m||c.id===en||[...cards.values()].some(x=>colOf(x)===c.id&&ehOutro(x)))}
 function visible(card){
+ if(!daArea(card))return false;
  if(F.hide&&isDone(card))return false;
  if(F.st&&colOf(card)!==F.st)return false;
  if(F.cli&&(card.clientId||'')!==F.cli)return false;
@@ -308,7 +319,7 @@ function cardHTML(id,c){
 function renderBoard(){
  const b=$('board'),sl=b.scrollLeft,all=[...cards.entries()],filt=filtering();
  b.classList.toggle('single',!!F.st);
- b.innerHTML=C().cols.map(col=>{
+ b.innerHTML=colsArea().map(col=>{
   const inCol=sorted(all.filter(([,c])=>colOf(c)===col.id)),vis=inCol.filter(([,c])=>visible(c));
   if(F.st&&col.id!==F.st)return '';
   const dot=`<span class="dot" style="background:${corEtapa(col.c)}"></span>`;
@@ -349,7 +360,7 @@ function renderList(){
   <td>${k.n?`<div class="mini"><div class="bar"><i style="width:${k.d/k.n*100}%;background:${k.d===k.n?'var(--green)':'var(--teal)'}"></i></div><span class="note">${k.d}/${k.n}</span></div>`:'<span class="note">—</span>'}</td>
   <td class="note">${fmtAt(c.atualizado||c.criado)}</td></tr>`};
  /* um grupo por etapa, na ordem do quadro; clique no cabeçalho para retrair ou expandir */
- const grupos=C().cols.map(col=>[col,rows.filter(([,c])=>colOf(c)===col.id)]).filter(([,l])=>l.length);
+ const grupos=colsArea().map(col=>[col,rows.filter(([,c])=>colOf(c)===col.id)]).filter(([,l])=>l.length);
  const corpo=grupos.map(([col,l])=>{
   const fechado=listFechados.has(col.id),qt=l.reduce((s,[,c])=>s+n0(c.luxo)+n0(c.simp),0),at=l.filter(([,c])=>{const d=dueInfo(c);return d&&d.cls==='late'}).length;
   return `<tr class="lgrp${fechado?' fechado':''}" data-lg="${esc(col.id)}" tabindex="0" aria-expanded="${!fechado}"><td colspan="${LCOLS.length}"><span class="car">${fechado?'▸':'▾'}</span><i style="background:${corEtapa(col.c)}"></i><b>${esc(col.name)}</b><em>${l.length}</em>${qt?`<small>${fmtN(qt)} convites</small>`:''}${at?`<small class="r">${at} atrasado(s)</small>`:''}</td></tr>`+(fechado?'':l.map(linha).join(''))}).join('');
@@ -363,7 +374,9 @@ document.addEventListener('click',e=>{
 document.addEventListener('keydown',e=>{if(!modal&&(e.key==='Enter'||e.key===' ')&&e.target.matches&&e.target.matches('[data-lg]')){e.preventDefault();toggleGrupo(e.target.dataset.lg)}});
 
 /* ===== calendário: ver agenda.js ===== */
+function pintaArea(){document.querySelectorAll('#demArea button').forEach(b=>b.classList.toggle('on',b.dataset.area===demArea));const sb=$('demSub');if(sb)sb.textContent=demArea==='outros'?'Demandas dos outros clientes':'Produção dos convites';const bn=$('bNew');if(bn)bn.textContent=demArea==='outros'?'+ Nova demanda':'+ Novo pedido'}
 function render(){
+ pintaArea();
  if(curModule==='dashboard'&&typeof renderDashboard==='function')return renderDashboard();
  if(curModule==='clientes'&&typeof renderClientes==='function')return renderClientes();
  if(curModule==='produtividade'&&typeof renderProdutividade==='function')return renderProdutividade();
@@ -380,13 +393,14 @@ function setView(v,quiet){if(!['overview','quadro','lista','calendario'].include
 /* ===== coluna lateral: etapas e clientes ===== */
 function renderSub(){
  const box=$('subside');if(!box)return;
- const all=[...cards.values()],cnt=f=>all.filter(f).length;
+ const all=[...cards.values()].filter(daArea),cnt=f=>all.filter(f).length;
  const cliCounts=new Map();all.forEach(c=>{if(c.clientId&&clients.has(c.clientId)&&!isDone(c))cliCounts.set(c.clientId,(cliCounts.get(c.clientId)||0)+1)});
- const cl=[...clients.entries()].filter(([id,c])=>c.situacao!=='encerrado'||cliCounts.get(id)).sort((a,b)=>String(a[1].nome).localeCompare(String(b[1].nome),'pt-BR'));
+ const cl=[...clients.entries()].filter(([id,c])=>(demArea==='outros')===(c.tipo==='servico')).filter(([id,c])=>c.situacao!=='encerrado'||cliCounts.get(id)).sort((a,b)=>String(a[1].nome).localeCompare(String(b[1].nome),'pt-BR'));
  box.innerHTML=`<div class="subhead">Gestão de demandas</div>
+ <div class="dmarea" id="demArea" role="tablist" aria-label="Área"><button data-area="conv" class="${demArea!=='outros'?'on':''}">Convites</button><button data-area="outros" class="${demArea==='outros'?'on':''}">Outros clientes</button></div>
  <button class="subitem${!F.st&&!F.cli?' on':''}" data-sub="all"><span class="sdot" style="background:var(--teal)"></span><span>Todas as demandas</span><em>${all.length}</em></button>
  <div class="sublabel">Etapas</div>
- ${C().cols.map(col=>`<button class="subitem${F.st===col.id?' on':''}" data-sub="st" data-v="${esc(col.id)}"><span class="sdot" style="background:${corEtapa(col.c)}"></span><span>${esc(col.name)}</span><em>${cnt(c=>colOf(c)===col.id)}</em></button>`).join('')}
+ ${colsArea().map(col=>`<button class="subitem${F.st===col.id?' on':''}" data-sub="st" data-v="${esc(col.id)}"><span class="sdot" style="background:${corEtapa(col.c)}"></span><span>${esc(col.name)}</span><em>${cnt(c=>colOf(c)===col.id)}</em></button>`).join('')}
  <div class="sublabel">Clientes <button class="sublink" data-sub="clientes">ver todos</button></div>
  ${cl.length?cl.map(([id,c])=>`<button class="subitem${F.cli===id?' on':''}" data-sub="cli" data-v="${esc(id)}"><span class="sav2">${esc(initials(c.nome))}</span><span>${esc(c.nome)}</span>${cliCounts.get(id)?`<em>${cliCounts.get(id)}</em>`:''}</button>`).join(''):'<p class="note" style="padding:4px 10px">Cadastre clientes no módulo Clientes e ligue cada pedido ao seu cliente.</p>'}`;
 }
@@ -583,7 +597,8 @@ document.addEventListener('click',e=>{
  if(!bm&&!t.closest('#menu')&&!$('menu').hidden){$('menu').hidden=true;$('bMenu').setAttribute('aria-expanded','false')}
  if(bm){const mm=$('menu');mm.hidden=!mm.hidden;bm.setAttribute('aria-expanded',String(!mm.hidden));return}
  if(t.dataset.m)return doMenu(t.dataset.m);
- if(t.id==='bNew')return openCard(null);
+ if(t.id==='bNew')return demArea==='outros'&&typeof colPosts==='function'?(persist(),openCard(null,colPosts())):openCard(null);
+ const da=t.closest('#demArea button');if(da){demArea=da.dataset.area;setPref('demArea',demArea);F.st='';F.cli='';pintaArea();return render()}
  if(t.id==='bCfg')return openCfg();
  const vb=t.closest('#views button');if(vb)return setView(vb.dataset.view);
  if(!modal){
