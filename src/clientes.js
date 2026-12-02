@@ -110,22 +110,38 @@ function cliLerData(t) {
   let a = m[3] ? +m[3] : today().getFullYear(); if (a < 100) a += 2000;
   return a + '-' + String(+m[2]).padStart(2, '0') + '-' + String(+m[1]).padStart(2, '0');
 }
+/* texto colado de planilha: colunas por tabulação (ou ; ou |), linhas por quebra de linha; um campo entre aspas
+   pode ter várias linhas (roteiros), como as planilhas copiam */
+function cliTabela(txt) {
+  const t = String(txt || '').replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n'), l1 = t.split('\n')[0] || '';
+  const sep = l1.includes('\t') ? '\t' : l1.includes(';') ? ';' : '|';
+  const out = []; let row = [], f = '', q = false;
+  for (let i = 0; i < t.length; i++) {
+    const ch = t[i];
+    if (q) { if (ch === '"') { if (t[i + 1] === '"') { f += '"'; i++; } else q = false; } else f += ch; continue; }
+    if (ch === '"' && f === '') { q = true; continue; }
+    if (ch === sep) { row.push(f.trim()); f = ''; continue; }
+    if (ch === '\n') { row.push(f.trim()); if (row.some((x) => x)) out.push(row); row = []; f = ''; continue; }
+    f += ch;
+  }
+  row.push(f.trim()); if (row.some((x) => x)) out.push(row);
+  return out;
+}
 function importarPosts(cid, txt) {
   const cli = clients.get(cid) || modal.c;
-  // colunas separadas por tabulação (copiado da planilha) ou, se não houver, por ponto e vírgula ou barra
-  const linhas = String(txt || '').split(/\r?\n/).filter((l) => l.trim()), sep = linhas.some((l) => l.includes('\t')) ? '\t' : linhas.some((l) => l.includes(';')) ? ';' : '|';
-  const ls = linhas.map((l) => l.split(sep).map((x) => x.trim()));
+  const ls = cliTabela(txt);
   const hi = ls.findIndex((r) => r.some((x) => semAc(x) === 'DATA') && r.some((x) => semAc(x) === 'POST'));
   if (hi < 0) return { erro: 'Não achei o cabeçalho com as colunas "Data" e "Post". Copie as linhas da planilha junto com o cabeçalho.' };
   const H = ls[hi].map(semAc), col = (n) => H.indexOf(n);
-  const cD = col('DATA'), cP = col('POST'), cF = col('FORMATO'), cT = col('TELAS'), cPi = col('PILAR'), cS = col('STATUS'), cO = H.findIndex((x) => /^OBSERVA/.test(x));
+  const cD = col('DATA'), cP = col('POST'), cF = col('FORMATO'), cT = col('TELAS'), cPi = col('PILAR'), cS = col('STATUS'), cO = H.findIndex((x) => /^OBSERVA/.test(x)), cR = H.findIndex((x) => /^ROTEIRO/.test(x)), cPr = H.findIndex((x) => /^PROMPT/.test(x));
   let novos = 0, atual = 0; const colM = colPosts();
   ls.slice(hi + 1).forEach((r) => {
     const data = cliLerData(r[cD]), post = r[cP] || ''; if (!data || !post) return;
     const fmt = cF >= 0 ? r[cF] : '', tel = cT >= 0 ? r[cT] : '', st = cS >= 0 ? semAc(r[cS]) : '';
     const chave = data + '|' + post, ja = [...cards.entries()].find(([, x]) => x.clientId === cid && x.postKey === chave);
     const base = { title: cli.nome + ' · ' + post, sub: [fmt, tel && /\d/.test(tel) ? tel + ' telas' : ''].filter(Boolean).join(' · '), prazo: data, clientId: cid, postKey: chave,
-      notas: [cPi >= 0 && r[cPi] ? 'Pilar: ' + r[cPi] : '', cO >= 0 ? r[cO] : ''].filter(Boolean).join('\n'), atualizado: Date.now() };
+      notas: [[cPi >= 0 && r[cPi] ? 'Pilar: ' + r[cPi] : '', cO >= 0 ? r[cO] : ''].filter(Boolean).join('\n'),
+        cR >= 0 && r[cR] ? 'ROTEIRO\n' + r[cR] : '', cPr >= 0 && r[cPr] ? 'PROMPTS\n' + r[cPr] : ''].filter(Boolean).join('\n\n'), atualizado: Date.now() };
     const pub = st === 'PUBLICADO';
     if (ja) { const x = Object.assign({}, ja[1], base); if (pub && !isDone(x)) { x.col = colEnt(); x.entregueEm = Date.now(); } cards.set(ja[0], x); atual++; }
     else { const col2 = pub ? colEnt() : colM; cards.set(newId(), Object.assign({ col: col2, ord: endOrd(col2), labels: [], check: [], prio: 'media', criado: Date.now(), luxo: '', simp: '', foto: '', modelo: '', resp: '', colacao: '' }, base, pub ? { entregueEm: Date.now() } : {})); novos++; }
