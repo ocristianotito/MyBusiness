@@ -134,11 +134,18 @@ function importarPosts(cid, txt) {
   if (hi < 0) return { erro: 'Não achei o cabeçalho com as colunas "Data" e "Post". Copie as linhas da planilha junto com o cabeçalho.' };
   const H = ls[hi].map(semAc), col = (n) => H.indexOf(n);
   const cD = col('DATA'), cP = col('POST'), cF = col('FORMATO'), cT = col('TELAS'), cPi = col('PILAR'), cS = col('STATUS'), cO = H.findIndex((x) => /^OBSERVA/.test(x)), cR = H.findIndex((x) => /^ROTEIRO/.test(x)), cPr = H.findIndex((x) => /^PROMPT/.test(x));
-  let novos = 0, atual = 0; const colM = colPosts();
+  let novos = 0, atual = 0, tirados = 0; const colM = colPosts(), vistos = new Set(), porDia = new Map();
+  ls.slice(hi + 1).forEach((r) => { const d = cliLerData(r[cD]); if (d && r[cP]) porDia.set(d, (porDia.get(d) || 0) + 1); });
   ls.slice(hi + 1).forEach((r) => {
     const data = cliLerData(r[cD]), post = r[cP] || ''; if (!data || !post) return;
     const fmt = cF >= 0 ? r[cF] : '', tel = cT >= 0 ? r[cT] : '', st = cS >= 0 ? semAc(r[cS]) : '';
-    const chave = data + '|' + post, ja = [...cards.entries()].find(([, x]) => x.clientId === cid && x.postKey === chave);
+    // o mesmo post: mesmo dia e mesmo nome; se o nome mudou (bloco gerado de novo), o post importado daquele dia
+    const chave = data + '|' + post, doDia = [...cards.entries()].filter(([, x]) => x.clientId === cid && x.postKey && x.prazo === data);
+    const umNoDia = (porDia.get(data) || 0) === 1;   // com dois posts no mesmo dia, só o nome exato diz qual é qual
+    const ja = doDia.find(([, x]) => x.postKey === chave) || (umNoDia && doDia.length ? doDia.slice().sort((a, b) => (b[1].atualizado || 0) - (a[1].atualizado || 0))[0] : null);
+    // os outros posts importados do mesmo dia são repetidos (de importações com nomes diferentes): saem, menos os já entregues
+    if (umNoDia) doDia.forEach(([k, x]) => { if (ja && k !== ja[0] && !isDone(x) && !vistos.has(k)) { cards.delete(k); tirados++; } });
+    if (ja) vistos.add(ja[0]);
     const base = { title: cli.nome + ' · ' + post, sub: [fmt, tel && /\d/.test(tel) ? tel + ' telas' : ''].filter(Boolean).join(' · '), prazo: data, clientId: cid, postKey: chave,
       notas: [[cPi >= 0 && r[cPi] ? 'Pilar: ' + r[cPi] : '', cO >= 0 ? r[cO] : ''].filter(Boolean).join('\n'),
         cR >= 0 && r[cR] ? 'ROTEIRO\n' + r[cR] : '', cPr >= 0 && r[cPr] ? 'PROMPTS\n' + r[cPr] : ''].filter(Boolean).join('\n\n'), atualizado: Date.now() };
@@ -146,7 +153,7 @@ function importarPosts(cid, txt) {
     if (ja) { const x = Object.assign({}, ja[1], base); if (pub && !isDone(x)) { x.col = colEnt(); x.entregueEm = Date.now(); } cards.set(ja[0], x); atual++; }
     else { const col2 = pub ? colEnt() : colM; cards.set(newId(), Object.assign({ col: col2, ord: endOrd(col2), labels: [], check: [], prio: 'media', criado: Date.now(), luxo: '', simp: '', foto: '', modelo: '', resp: '', colacao: '' }, base, pub ? { entregueEm: Date.now() } : {})); novos++; }
   });
-  persist(); return { novos, atual };
+  persist(); return { novos, atual, tirados };
 }
 
 /* ----- janela do cliente ----- */
@@ -240,7 +247,7 @@ function clientesModalClick(t, act) {
     const cid = modal.id; clients.set(cid, Object.assign({}, clients.get(cid) || {}, modal.c));
     const r = importarPosts(cid, txt); if (r.erro) { $('k-err').textContent = r.erro; return; }
     modal.imp = false; renderCli(); render();
-    return toast(r.novos + ' demanda(s) criada(s)' + (r.atual ? ' e ' + r.atual + ' atualizada(s)' : '') + ' nas Demandas (etapa MÍDIA SOCIAL).');
+    return toast(r.novos + ' demanda(s) criada(s)' + (r.atual ? ', ' + r.atual + ' atualizada(s)' : '') + (r.tirados ? ', ' + r.tirados + ' repetida(s) removida(s)' : '') + ' nas Demandas (etapa MÍDIA SOCIAL).');
   }
   if (a === 'ct') { const k = b.dataset.k; modal = null; renderModal(); goModule('contratos'); return openCt(k); }
   if (a === 'novoct') { readCli(); const id = modal.id; modal = null; renderModal(); goModule('contratos'); return openCt(null, id); }
