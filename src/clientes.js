@@ -84,6 +84,52 @@ function clientesDosPedidos() {
   toast(novos + ' cliente(s) criado(s) e ' + ligados + ' pedido(s) ligado(s). Revise os nomes clicando em cada cliente.');
 }
 
+/* ----- demandas da semana e posts importados (clientes de serviços: calendário de posts) -----
+   Os posts colados da planilha viram pedidos nas Demandas (prazo = data do post, ligados ao cliente, etapa MÍDIA SOCIAL).
+   A janela do cliente mostra os da semana; um clique abre o pedido. */
+const cliIniSem = (off) => { const d = today(); const dw = (d.getDay() + 6) % 7; d.setDate(d.getDate() - dw + 7 * (off || 0)); return d; };
+const cliIso = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+function secSemana(c) {
+  if (!modal.id) return '';
+  const off = modal.sem || 0, a = cliIniSem(off), b = new Date(a); b.setDate(b.getDate() + 6);
+  const ia = cliIso(a), ib = cliIso(b), dm = (d) => String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0');
+  const l = cliCards(modal.id).filter(([, x]) => x.prazo && x.prazo >= ia && x.prazo <= ib).sort((x, y) => String(x[1].prazo).localeCompare(String(y[1].prazo)));
+  const DS = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
+  return `<div class="sect ksem">${off === 0 ? 'Esta semana' : off === 1 ? 'Próxima semana' : off === -1 ? 'Semana passada' : 'Semana'} <small class="note">${dm(a)} a ${dm(b)}</small><span class="sp"></span><button type="button" class="btn ghost sm" data-cla="sem" data-d="-1" title="Semana anterior">◂</button><button type="button" class="btn ghost sm" data-cla="sem" data-d="1" title="Próxima semana">▸</button></div>
+  <div class="ksl">${l.map(([id, x]) => { const d = parseD(x.prazo), done = isDone(x); return `<button type="button" class="linkrow${done ? ' feito' : ''}" data-cla="pedido" data-id="${esc(id)}"><span class="kdia">${DS[d.getDay()]} ${dm(d)}</span><span class="kt">${esc(String(x.title || '').replace(new RegExp('^' + String(c.nome || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*·\\s*'), ''))}${x.sub ? `<small>${esc(x.sub)}</small>` : ''}</span><em>${done ? '✓ entregue' : esc(colById(colOf(x)).name)}</em></button>`; }).join('') || '<p class="note" style="margin:0">Nenhuma demanda deste cliente nesta semana.</p>'}</div>
+  <div class="kimp">${modal.imp ? `<textarea id="k-imp" placeholder="Copie as linhas da planilha (com o cabeçalho: Data, Post, Formato…) e cole aqui"></textarea><div class="acts" style="margin:6px 0 0;justify-content:flex-start"><button type="button" class="btn sm" data-cla="impok">Criar demandas</button><button type="button" class="btn ghost sm" data-cla="impno">Cancelar</button></div>` : '<button type="button" class="btn ghost sm" data-cla="imp">Importar posts (colar da planilha)</button>'}</div>`;
+}
+function colPosts() {
+  const cs = C().cols, achar = cs.find((x) => semAc(x.name) === 'MIDIA SOCIAL'); if (achar) return achar.id;
+  const nova = { id: 'lmid' + Date.now().toString(36), name: 'MÍDIA SOCIAL', c: '#E774BB' }, l = cs.slice(), ie = l.findIndex((x) => x.id === colEnt());
+  l.splice(ie < 0 ? l.length : ie, 0, nova); cfg = Object.assign({}, C(), { cols: l }); return nova.id;
+}
+function cliLerData(t) {
+  t = String(t || '').trim(); let m = t.match(/^(\d{4})-(\d{2})-(\d{2})/); if (m) return m[1] + '-' + m[2] + '-' + m[3];
+  m = t.match(/(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?/); if (!m) return '';
+  let a = m[3] ? +m[3] : today().getFullYear(); if (a < 100) a += 2000;
+  return a + '-' + String(+m[2]).padStart(2, '0') + '-' + String(+m[1]).padStart(2, '0');
+}
+function importarPosts(cid, txt) {
+  const cli = clients.get(cid) || modal.c; const ls = String(txt || '').split(/\r?\n/).map((l) => l.split('\t').map((x) => x.trim()));
+  const hi = ls.findIndex((r) => r.some((x) => semAc(x) === 'DATA') && r.some((x) => semAc(x) === 'POST'));
+  if (hi < 0) return { erro: 'Não achei o cabeçalho com as colunas "Data" e "Post". Copie as linhas da planilha junto com o cabeçalho.' };
+  const H = ls[hi].map(semAc), col = (n) => H.indexOf(n);
+  const cD = col('DATA'), cP = col('POST'), cF = col('FORMATO'), cT = col('TELAS'), cPi = col('PILAR'), cS = col('STATUS'), cO = H.findIndex((x) => /^OBSERVA/.test(x));
+  let novos = 0, atual = 0; const colM = colPosts();
+  ls.slice(hi + 1).forEach((r) => {
+    const data = cliLerData(r[cD]), post = r[cP] || ''; if (!data || !post) return;
+    const fmt = cF >= 0 ? r[cF] : '', tel = cT >= 0 ? r[cT] : '', st = cS >= 0 ? semAc(r[cS]) : '';
+    const chave = data + '|' + post, ja = [...cards.entries()].find(([, x]) => x.clientId === cid && x.postKey === chave);
+    const base = { title: cli.nome + ' · ' + post, sub: [fmt, tel && /\d/.test(tel) ? tel + ' telas' : ''].filter(Boolean).join(' · '), prazo: data, clientId: cid, postKey: chave,
+      notas: [cPi >= 0 && r[cPi] ? 'Pilar: ' + r[cPi] : '', cO >= 0 ? r[cO] : ''].filter(Boolean).join('\n'), atualizado: Date.now() };
+    const pub = st === 'PUBLICADO';
+    if (ja) { const x = Object.assign({}, ja[1], base); if (pub && !isDone(x)) { x.col = colEnt(); x.entregueEm = Date.now(); } cards.set(ja[0], x); atual++; }
+    else { const col2 = pub ? colEnt() : colM; cards.set(newId(), Object.assign({ col: col2, ord: endOrd(col2), labels: [], check: [], prio: 'media', criado: Date.now(), luxo: '', simp: '', foto: '', modelo: '', resp: '', colacao: '' }, base, pub ? { entregueEm: Date.now() } : {})); novos++; }
+  });
+  persist(); return { novos, atual };
+}
+
 /* ----- janela do cliente ----- */
 function openCli(id) {
   const base = id ? clients.get(id) : null;
@@ -121,6 +167,10 @@ function renderCli() {
   <div class="sect">Serviços</div>
   <div class="tipos">${(ehFormatura(c) ? CLI_SERV : CLI_SERV_G.concat(c.servicos.filter((x) => !CLI_SERV_G.includes(x)))).map((s) => `<button type="button" class="tp sv${c.servicos.includes(s) ? ' on' : ''}" data-sv="${esc(s)}" style="--c:#2DB5AE">${esc(s)}</button>`).join('')}</div>
   </div><div>
+  ${secSemana(c)}
+  <div class="sect">Materiais</div>
+  <div class="kmat">${(c.links || []).map((l, i) => `<div class="kml"><button type="button" class="linkrow" data-cla="link" data-i="${i}" title="${esc(l.u)}">🔗 ${esc(l.n || l.u)}</button><button type="button" class="xdel s" data-cla="dellink" data-i="${i}" title="Tirar">✕</button></div>`).join('') || '<p class="note" style="margin:0">Nenhum material ainda.</p>'}
+   <div class="kmadd"><input id="k-ln" placeholder="Nome (ex.: Calendário de dezembro)"><input id="k-lu" placeholder="Link (https://…)"><button type="button" class="btn ghost sm" data-cla="addlink">Adicionar</button></div></div>
   <div class="sect">Observações</div>
   <textarea id="k-notas" style="min-height:150px" placeholder="${ehFormatura(c) ? 'Preferências da turma, fotógrafo, cerimonial…' : 'Combinados, metas, acessos, datas de postagem…'}">${esc(c.notas)}</textarea>
   ${modal.id ? `<div class="sect">Pedidos (${cc.length})</div>${cc.length ? cc.map(([id, x]) => `<button class="linkrow" data-cla="pedido" data-id="${esc(id)}"><span class="sdot" style="background:${corEtapa(colById(colOf(x)).c)}"></span>${esc(x.title)}<em>${esc(colById(colOf(x)).name)}</em></button>`).join('') : '<p class="note">Nenhum pedido ligado. Escolha este cliente na janela do pedido.</p>'}
@@ -160,6 +210,19 @@ function clientesModalClick(t, act) {
     persist(); render(); return toast('Cliente excluído. Os pedidos ficaram sem cliente.');
   }
   if (a === 'pedido') { const id = b.dataset.id; modal = null; renderModal(); return openCard(id); }
+  if (a === 'link') { const l = (modal.c.links || [])[+b.dataset.i]; if (l && l.u) window.api.abrirLink(l.u); return; }
+  if (a === 'addlink') { readCli(); let u = ($('k-lu').value || '').trim(); const n = ($('k-ln').value || '').trim(); if (!u) return $('k-lu').focus(); if (!/^https?:\/\//i.test(u)) u = 'https://' + u; modal.c.links = (modal.c.links || []).concat([{ n: n || u, u }]); return renderCli(); }
+  if (a === 'dellink') { readCli(); modal.c.links = (modal.c.links || []).filter((_, i) => i !== +b.dataset.i); return renderCli(); }
+  if (a === 'sem') { readCli(); modal.sem = (modal.sem || 0) + +b.dataset.d; return renderCli(); }
+  if (a === 'imp') { readCli(); modal.imp = true; renderCli(); const t = $('k-imp'); if (t) t.focus(); return; }
+  if (a === 'impno') { readCli(); modal.imp = false; return renderCli(); }
+  if (a === 'impok') {
+    const txt = ($('k-imp') || {}).value || ''; readCli();
+    const cid = modal.id; clients.set(cid, Object.assign({}, clients.get(cid) || {}, modal.c));
+    const r = importarPosts(cid, txt); if (r.erro) { $('k-err').textContent = r.erro; return; }
+    modal.imp = false; renderCli(); render();
+    return toast(r.novos + ' demanda(s) criada(s)' + (r.atual ? ' e ' + r.atual + ' atualizada(s)' : '') + ' nas Demandas (etapa MÍDIA SOCIAL).');
+  }
   if (a === 'ct') { const k = b.dataset.k; modal = null; renderModal(); goModule('contratos'); return openCt(k); }
   if (a === 'novoct') { readCli(); const id = modal.id; modal = null; renderModal(); goModule('contratos'); return openCt(null, id); }
 }

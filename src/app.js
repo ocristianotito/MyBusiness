@@ -253,7 +253,8 @@ function visible(card){
 const filtering=()=>!!(F.q||F.r||F.p||F.e||F.late||F.hide||F.st||F.cli);
 /* ordem dos cartões nas colunas: sempre pela data da colação, a mais próxima primeiro; sem data no fim (pedido do dono).
    Ao arrastar para outra coluna, o cartão já entra no lugar certo dessa ordem. */
-function sorted(list){return list.slice().sort((a,b)=>{const x=colacaoDe(a[1])||'9999',y=colacaoDe(b[1])||'9999';return x<y?-1:x>y?1:String(a[1].title||'').localeCompare(String(b[1].title||''),'pt-BR')})}
+/* pela colação; sem colação (ex.: posts de clientes de serviços), pelo prazo */
+function sorted(list){return list.slice().sort((a,b)=>{const x=colacaoDe(a[1])||a[1].prazo||'9999',y=colacaoDe(b[1])||b[1].prazo||'9999';return x<y?-1:x>y?1:String(a[1].title||'').localeCompare(String(b[1].title||''),'pt-BR')})}
 
 /* ===== cabeçalho, KPIs, filtros ===== */
 function renderTop(){
