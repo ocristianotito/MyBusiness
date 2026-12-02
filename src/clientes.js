@@ -111,7 +111,10 @@ function cliLerData(t) {
   return a + '-' + String(+m[2]).padStart(2, '0') + '-' + String(+m[1]).padStart(2, '0');
 }
 function importarPosts(cid, txt) {
-  const cli = clients.get(cid) || modal.c; const ls = String(txt || '').split(/\r?\n/).map((l) => l.split('\t').map((x) => x.trim()));
+  const cli = clients.get(cid) || modal.c;
+  // colunas separadas por tabulação (copiado da planilha) ou, se não houver, por ponto e vírgula ou barra
+  const linhas = String(txt || '').split(/\r?\n/).filter((l) => l.trim()), sep = linhas.some((l) => l.includes('\t')) ? '\t' : linhas.some((l) => l.includes(';')) ? ';' : '|';
+  const ls = linhas.map((l) => l.split(sep).map((x) => x.trim()));
   const hi = ls.findIndex((r) => r.some((x) => semAc(x) === 'DATA') && r.some((x) => semAc(x) === 'POST'));
   if (hi < 0) return { erro: 'Não achei o cabeçalho com as colunas "Data" e "Post". Copie as linhas da planilha junto com o cabeçalho.' };
   const H = ls[hi].map(semAc), col = (n) => H.indexOf(n);
