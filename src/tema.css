@@ -467,3 +467,7 @@ body.fin .sitot{font-size:13px}body.fin .sitot b{color:#F87168}
 body.fin .siantes{grid-column:1/-1}
 /* janelas compridas do Financeiro: os botões (Salvar, Cancelar…) ficam fixos no rodapé, sempre à vista */
 body.fin .dlg>.acts,body.fin .dlg .acts:last-child{position:sticky;bottom:-22px;z-index:2;background:var(--c-card);margin:14px -22px -22px;padding:12px 22px 16px;border-top:1px solid var(--c-bd);border-radius:0 0 14px 14px}
+/* Clientes de serviços: plano e valor */
+.kplano{border:1px solid var(--c-bd);border-radius:var(--r-ctl);background:var(--c-sunk);padding:10px 12px;display:flex;flex-direction:column;gap:6px}
+.kpl{display:grid;grid-template-columns:1fr 1.25fr .8fr 1.25fr;gap:10px;align-items:end}
+.cplan{color:var(--c-teal);font-weight:600;white-space:nowrap}
