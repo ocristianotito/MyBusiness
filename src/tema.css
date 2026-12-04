@@ -495,3 +495,8 @@ body.fin .opqm{border:1px solid var(--c-bd);border-radius:var(--r-ctl);backgroun
 body.fin .opqg{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px;margin-top:8px}
 body.fin .opqg label{display:flex;flex-direction:column;gap:4px;border-left:3px solid var(--c);padding-left:8px}
 body.fin .opqn{font-size:12px;font-weight:600;color:var(--c-tx)}
+body.fin .opqm1{display:flex;flex-direction:column;gap:4px;border-left:3px solid var(--c);padding-left:8px}
+body.fin .opq2{display:grid;grid-template-columns:1fr 1fr;gap:6px}body.fin .opq2 label{font-size:11.5px;color:var(--c-mu);display:flex;flex-direction:column;gap:3px;border:0;padding:0}
+body.fin .opqc{color:var(--c-teal);font-size:11.5px;min-height:14px}
+body.fin .opqnf{color:#F0A53F}
+body.fin .opqg{grid-template-columns:repeat(auto-fill,minmax(230px,1fr))!important}

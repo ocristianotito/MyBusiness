@@ -814,11 +814,15 @@
     return { opts: opts.slice(0, 6) };
   }
   // quantidade própria de um modelo (ex.: 20 do luxo e 150 do simples); vazio = usa as quantidades gerais
+  // ou convites por formando só deste modelo (ex.: 10 do luxo e 20 do simples por formando), com o número de formandos
   function opcoesModelo(mid) {
-    const e = document.querySelector('[data-opq="' + mid + '"]'); if (!e || !e.value.trim()) return null;
+    const nums = (t) => [...new Set((String(t || '').match(/\d+/g) || []).map(Number).filter((n) => n > 0))];
+    const e = document.querySelector('[data-opq="' + mid + '"]'), c = document.querySelector('[data-opcpf="' + mid + '"]');
     const nf = parseInt((document.getElementById('op-nf') || {}).value, 10) || 0;
-    const qs = [...new Set((e.value.match(/\d+/g) || []).map(Number).filter((n) => n > 0))].sort((a, b) => a - b).slice(0, 6);
-    return qs.length ? qs.map((q) => (nf ? { q, cpf: q / nf, nf } : { q })) : null;
+    const qs = nums(e && e.value), cpfs = nf ? nums(c && c.value) : [];
+    const l = cpfs.map((k) => ({ q: nf * k, cpf: k, nf })).concat(qs.map((q) => (nf ? { q, cpf: q / nf, nf } : { q })));
+    const out = []; l.forEach((o) => { if (!out.some((x) => x.q === o.q)) out.push(o); });
+    return out.length ? out.sort((a, b) => a.q - b.q).slice(0, 6) : null;
   }
   function janelaOrcPdf() {
     const ms = (S.orc && S.orc.models) || []; if (!ms.length) return;
@@ -859,11 +863,17 @@
       el.innerHTML = oo.erro ? `<span class="err">${esc(oo.erro)}</span>` : oo.opts.length ? 'Opções no PDF: ' + oo.opts.map((x) => `<b>${x.q} convites</b>${x.cpf ? ` <small>(${fmtN(x.cpf)} por formando${x.nf ? ' · ' + fmtN(x.nf) + ' formandos' : ''})</small>` : ''}`).join(' · ') : ''; };
     if (ov) { ['op-nf', 'op-cpf', 'op-q'].forEach((id) => { const i = ov.querySelector('#' + id); if (i) i.addEventListener('input', calc); }); calc(); }
     // com dois ou mais modelos: uma quantidade para cada um (opcional)
-    const qmVal = {};
+    const qmVal = {}, cpfVal = {};
     const pintaQm = () => { const box = ov && ov.querySelector('#op-qm'); if (!box) return;
       box.querySelectorAll('[data-opq]').forEach((i) => { qmVal[i.dataset.opq] = i.value; });
+      box.querySelectorAll('[data-opcpf]').forEach((i) => { cpfVal[i.dataset.opcpf] = i.value; });
       const marc = [...ov.querySelectorAll('[data-opm]')].filter((c) => c.checked).map((c) => c.dataset.opm);
-      box.innerHTML = marc.length > 1 ? `<b>Quantidade de cada modelo</b> <small class="note">opcional · vazio usa as quantidades acima · ex.: 20 do luxo e 150 do simples</small><div class="opqg">${marc.map((m) => { const M = modelOf(m); return `<label style="${tomDe(m)}"><span class="opqn">${esc(M ? M.nome : m)}</span><input data-opq="${m}" inputmode="numeric" value="${esc(qmVal[m] || '')}" placeholder="Ex.: 20"></label>`; }).join('')}</div>` : ''; };
+      box.innerHTML = marc.length > 1 ? `<b>Quantidade de cada modelo</b> <small class="note">opcional · vazio usa as quantidades acima · ex.: 10 luxo e 20 simples por formando</small><div class="opqg">${marc.map((m) => { const M = modelOf(m); return `<div class="opqm1" style="${tomDe(m)}"><span class="opqn">${esc(M ? M.nome : m)}</span><div class="opq2"><label>Por formando<input data-opcpf="${m}" inputmode="numeric" value="${esc(cpfVal[m] || '')}" placeholder="Ex.: 10"></label><label>ou quantidade<input data-opq="${m}" inputmode="numeric" value="${esc(qmVal[m] || '')}" placeholder="Ex.: 150"></label></div><small class="opqc" data-opqc="${m}"></small></div>`; }).join('')}</div><small class="note opqnf" id="op-qnf"></small>` : ''; contaQm(); };
+    // prévia de cada modelo: "15 formandos × 10 = 150 convites"
+    const contaQm = () => { if (!ov) return; const nf = parseInt((ov.querySelector('#op-nf') || {}).value, 10) || 0;
+      ov.querySelectorAll('[data-opqc]').forEach((el) => { const o = opcoesModelo(el.dataset.opqc); el.textContent = o ? o.map((x) => x.q + ' convites' + (x.cpf && x.nf ? ' (' + fmtN(x.cpf) + ' por formando)' : '')).join(' · ') : ''; });
+      const aviso = ov.querySelector('#op-qnf'); if (aviso) aviso.textContent = !nf && [...ov.querySelectorAll('[data-opcpf]')].some((i) => i.value.trim()) ? 'Para usar "Por formando", preencha o número de Formandos acima.' : ''; };
+    if (ov) ov.addEventListener('input', (e) => { if (e.target.closest('[data-opq],[data-opcpf],#op-nf')) contaQm(); });
     if (ov) { ov.addEventListener('change', (e) => { if (e.target.closest('[data-opm],#op-todos')) setTimeout(pintaQm, 0); }); pintaQm(); }
     const td = ov && ov.querySelector('#op-todos');
     if (td) { td.addEventListener('change', () => ov.querySelectorAll('[data-opm]').forEach((c) => { c.checked = td.checked; }));
