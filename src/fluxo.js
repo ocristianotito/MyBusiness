@@ -91,7 +91,7 @@
         ${op ? (gl.length ? gl.map(linha).join('') : `<div class="vmempty">Nada aqui em ${ymNome(mes).split(' de ')[0].toLowerCase()}. <button class="linkb" data-vm="add" data-tipo="${tipo}" data-g="${gk}">Adicionar</button></div>`) : ''}</div>`; }).join('')}</div>`;
     };
     return `<div class="vm">
-    <div class="vmtop"><button class="btn ghost sm" data-vm="mes" data-d="-1" title="Mês anterior">◂</button><button class="btn ghost sm" data-vm="mes" data-d="1" title="Próximo mês">▸</button><h2>${ymNome(mes)}</h2><span class="note">Fechamento do mês</span>${mes !== ymNow() ? '<button class="btn ghost sm" data-vm="hoje">Mês atual</button>' : ''}</div>
+    <div class="vmtop"><button class="btn ghost sm" data-vm="mes" data-d="-1" title="Mês anterior">◂</button><button class="btn ghost sm" data-vm="mes" data-d="1" title="Próximo mês">▸</button><h2>${ymNome(mes)}</h2><span class="note">Fechamento do mês</span>${mes !== ymNow() ? '<button class="btn ghost sm" data-vm="hoje">Mês atual</button>' : ''}<span class="sp" style="flex:1"></span><button class="btn sm vozbtn" data-voz title="Lançar um pagamento falando ou escrevendo (Win+H liga o ditado do Windows)">🎤 Lançar pagamento</button></div>
     <div class="vmcards">
      <div class="vmc lucro"><div class="vmcl"><span class="vmci">↗</span>Lucro do mês</div><b class="${lucro >= 0 ? 'g' : 'r'}">${BRL(lucro)}</b>
       ${meta ? `<div class="vmmeta"><span>${r.ePago >= meta ? 'meta do mês batida' : 'faltam <b>' + BRL(meta - r.ePago) + '</b> pra meta'}</span><span>${Math.round(pm * 100)}%</span></div><div class="vmbar"><i style="width:${Math.min(100, pm * 100)}%"></i></div>` : '<div class="vmmeta"><button class="linkb" data-vm="meta">Definir a meta do mês</button></div>'}</div>
@@ -375,6 +375,89 @@
     recalcCusto(ref);
   };
 
+  /* ===== lançar pagamento por voz ou texto, sem custo =====
+     O ditado do Windows (Win+H) ou do Mac (Fn duas vezes) escreve a frase; o programa a entende por regras
+     ("Ana Karolina pagou 250 hoje", "Rebeca da turma Sistema pagou 1.200,50 dia 2") e pede confirmação antes de gravar:
+     soma no Valor pago do formando (ou no recebido da turma de parceiro), anota a data no comentário e cria a entrada. */
+  const semAcV = (x) => String(x || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+  const PAL_VAZIAS = new Set(['da', 'de', 'do', 'das', 'dos', 'e', 'a', 'o', 'turma', 'pagou', 'pago', 'pagamento', 'reais', 'real', 'hoje', 'ontem', 'dia', 'lista', 'para', 'na', 'no', 'em', 'com', 'mais', 'valor', 'foi', 'fez', 'um', 'uma']);
+  const MESES_V = ['janeiro', 'fevereiro', 'marco', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+  const isoV = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  function entenderFrase(frase) {
+    let t = ' ' + semAcV(frase).replace(/[“”"!?]/g, ' ') + ' ';
+    // data
+    const hoje = new Date(); hoje.setHours(0, 0, 0, 0); let data = new Date(hoje), m;
+    if (/\banteontem\b/.test(t)) data.setDate(data.getDate() - 2);
+    else if (/\bontem\b/.test(t)) data.setDate(data.getDate() - 1);
+    if ((m = t.match(/\b(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?\b/))) { const a = m[3] ? (+m[3] < 100 ? 2000 + +m[3] : +m[3]) : hoje.getFullYear(); data = new Date(a, +m[2] - 1, +m[1]); t = t.replace(m[0], ' '); }
+    else if ((m = t.match(/\bdia (\d{1,2})(?: de (\w+))?/))) { const mi = m[2] ? MESES_V.indexOf(m[2]) : -1; data = new Date(hoje.getFullYear(), mi >= 0 ? mi : hoje.getMonth(), +m[1]); if (data > hoje && mi < 0) data.setMonth(data.getMonth() - 1); t = t.replace(m[0], ' '); }
+    // valor: "1.200,50", "250", "250 reais", "R$ 250", "2 mil", "2 mil e 500"
+    let valor = 0;
+    if ((m = t.match(/(\d+(?:[.,]\d+)?)\s*mil(?:\s*e\s*(\d+(?:,\d{1,2})?))?/))) { valor = parseFloat(m[1].replace(',', '.')) * 1000 + (m[2] ? parseFloat(m[2].replace(',', '.')) : 0); t = t.replace(m[0], ' '); }
+    else if ((m = t.match(/(?:r\$\s*)?(\d{1,3}(?:\.\d{3})+(?:,\d{1,2})?|\d+(?:,\d{1,2})?|\d+\.\d{1,2})(?!\d)/))) { valor = parseFloat(m[1].includes(',') ? m[1].replace(/\./g, '').replace(',', '.') : (/\.\d{3}$/.test(m[1]) ? m[1].replace(/\./g, '') : m[1])); t = t.replace(m[0], ' '); }
+    const pal = t.split(/[^a-z0-9]+/).filter((w) => w.length >= 3 && !PAL_VAZIAS.has(w));
+    // turma citada (melhora a busca do formando)
+    const nota = (txt) => { const ws = semAcV(txt).split(/[^a-z0-9]+/).filter((w) => w.length >= 3 && !PAL_VAZIAS.has(w)); return ws.filter((w) => pal.includes(w)).length; };
+    const turmas = (S.turmas || []).map((T) => ({ T, n: nota(nomeT(T) + ' ' + (T.lista || '')) })).sort((a, b) => b.n - a.n);
+    const turmaDita = turmas.length && turmas[0].n > 0 && (turmas.length < 2 || turmas[0].n > turmas[1].n) ? turmas[0].T : null;
+    // candidatos: formandos (todas as turmas ou a citada) e turmas de parceiro
+    const cands = [];
+    (S.turmas || []).forEach((T) => (T.alunos || []).forEach((a) => { if (!String(a.nome || '').trim()) return; const n = nota(a.nome); if (n) cands.push({ k: 'a', T, a, n: n + (turmaDita && turmaDita.id === T.id ? 0.5 : 0), nome: String(a.nome).trim() }); }));
+    (S.parc || []).forEach((p) => { const n = nota(p.nome || ''); if (n) cands.push({ k: 'p', p, n, nome: String(p.nome || '').trim() }); });
+    cands.sort((x, y) => y.n - x.n);
+    return { valor: Math.round(valor * 100) / 100, data: isoV(data), cands: cands.slice(0, 8), turmaDita };
+  }
+  function janelaVoz() {
+    dialog(`<h2>🎤 Lançar pagamento</h2><div class="sub">Fale ou escreva. No Windows, aperte <b>Win + H</b> para ligar o ditado (no Mac, aperte <b>Fn</b> duas vezes).</div>
+      <textarea id="voz-t" rows="3" placeholder="Ex.: Ana Karolina pagou 250 hoje · Rebeca da turma Sistema pagou 124,69 ontem · Heder pagou 300 dia 2"></textarea>
+      <div class="vozbtns"><button class="btn" data-vz="ok">Entender</button></div>
+      <div id="voz-r"></div>
+      <div class="acts"><button class="btn ghost" data-x>Fechar</button></div>`, (e) => {
+      const b = e.target.closest('[data-vz]'); if (!b) return;
+      if (b.dataset.vz === 'ok') return mostrar();
+      if (b.dataset.vz === 'grava') return gravar();
+    });
+    const caixa = ov && ov.querySelector('#voz-t'); if (caixa) { setTimeout(() => caixa.focus(), 40); caixa.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); e.stopPropagation(); mostrar(); } }); }
+    let achado = null;
+    function mostrar() {
+      const r = entenderFrase((ov.querySelector('#voz-t') || {}).value || ''), box = ov.querySelector('#voz-r'); achado = r;
+      const opt = (c, i) => `<option value="${i}">${esc(c.nome)} · ${c.k === 'a' ? esc(nomeT(c.T)) + (c.T.lista ? ' (' + esc(c.T.lista) + ')' : '') : 'turma de parceiro'}</option>`;
+      box.innerHTML = `<div class="vozres">${r.cands.length ? '' : '<p class="err">Não achei o formando. Escreva o nome como está na lista (ex.: "Ana Karolina pagou 250").</p>'}
+        <label>Quem pagou<select id="voz-q">${r.cands.map(opt).join('')}</select></label>
+        <div class="vozg"><label>Valor (R$)<input id="voz-v" inputmode="decimal" value="${r.valor ? fmtV(r.valor) : ''}"></label><label>Data do pagamento<input id="voz-d" type="date" value="${r.data}"></label></div>
+        <p class="note" id="voz-info"></p>
+        <div class="vozbtns"><button class="btn" data-vz="grava"${r.cands.length ? '' : ' disabled'}>Confirmar e registrar</button></div></div>`;
+      const info = () => { const c = r.cands[+(ov.querySelector('#voz-q') || {}).value]; const el = ov.querySelector('#voz-info'); if (!c || !el) return;
+        if (c.k === 'a') { const l = lcalc(c.T, c.a); el.innerHTML = `Já pago: <b>${BRL(l.pago)}</b> de ${BRL(l.vf)} · falta ${BRL(Math.max(0, l.rest))}`; } else el.innerHTML = `Já recebido: <b>${BRL(+c.p.rec || 0)}</b> de ${BRL(+c.p.total || 0)}`; };
+      const sel = ov.querySelector('#voz-q'); if (sel) sel.addEventListener('change', info); info();
+    }
+    function gravar() {
+      const c = achado && achado.cands[+(ov.querySelector('#voz-q') || {}).value]; const v = parseV((ov.querySelector('#voz-v') || {}).value), d = (ov.querySelector('#voz-d') || {}).value;
+      if (!c) return; if (!(v > 0)) { alert('Informe o valor.'); return; } if (!d) { alert('Informe a data.'); return; }
+      const [ay, am, ad] = d.split('-').map(Number), mesD = ay + '-' + String(am).padStart(2, '0'), dm = String(ad).padStart(2, '0') + '/' + String(am).padStart(2, '0'), cxx = cx();
+      const fmt = v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      let chave, grupo, desc;
+      if (c.k === 'a') {
+        c.a.pago = r2((+c.a.pago || 0) + v);
+        c.a.cm = c.a.cm || {}; c.a.cm.pago = ((c.a.cm.pago ? c.a.cm.pago + '\n' : '') + dm + ' - ' + fmt).trim();
+        if (typeof syncT === 'function') syncT(c.T);
+        chave = 'al:' + c.T.id + ':' + c.a.id; grupo = 'turmas'; desc = c.nome + ' · ' + nomeT(c.T);
+      } else {
+        c.p.rec = r2((+c.p.rec || 0) + v);
+        chave = 'pc:' + c.p.id; grupo = 'parceiros'; desc = c.nome + ' · ' + String(c.p.parceiro || 'parceiro').trim();
+      }
+      // entrada na data do pagamento (a mesma chave das entradas automáticas: não duplica)
+      const ja = cxx.mov.find((x) => x.auto === chave && x.mes === mesD && x.dia === ad);
+      if (ja) ja.valor = r2((+ja.valor || 0) + v);
+      else cxx.mov.push({ id: uid(), tipo: 'e', grupo, desc, valor: v, dia: ad, mes: mesD, pago: true, turmaId: c.k === 'a' ? c.T.id : '', cat: c.k === 'a' ? 'Turma' : 'Parceiro', auto: chave });
+      if (foto) foto = tirar();   // já lançado aqui: a comparação automática não lança de novo
+      save(); render();
+      ov.querySelector('#voz-r').innerHTML = `<p class="vozok">✓ Registrado: <b>${BRL(v)}</b> de <b>${esc(c.nome)}</b> em ${dm}.</p>`;
+      const t = ov.querySelector('#voz-t'); if (t) { t.value = ''; t.focus(); }
+    }
+  }
+  document.addEventListener('click', (e) => { const b = e.target.closest('[data-voz]'); if (b) { e.stopPropagation(); janelaVoz(); } }, true);
+
   /* ===== aba Financeiro (resultado das turmas e parceiros), no mesmo estilo da Visão do mês ===== */
   /* parceiro padrão: na Cristiano Convites, as turmas de parceiro vêm do cerimonial OLIMPO */
   function parceiroPadrao() {
@@ -428,7 +511,7 @@
     const desp = (l) => `<div class="vmrow${l.pago ? ' pago' : ''}" style="grid-template-columns:22px minmax(0,1fr) 120px auto"><button class="vmck${l.pago ? ' on' : ''}" data-act="tog" data-id="${l.id}" title="${l.pago ? 'Voltar para a pagar' : 'Marcar como paga'}"></button><span class="vmd">${esc(l.desc)}</span><span class="vmv s">${BRL(l.valor)}</span><span class="vmact"><button data-act="del" data-id="${l.id}">Excluir</button></span></div>`;
     const dir = (porOg[0] || [])[1] || resumoOg([]), par = porOg.slice(1).reduce((a, [, x]) => ({ f: a.f + x.f, l: a.l + x.l }), { f: 0, l: 0 });
     return `<div class="vm">
-    <div class="vmtop"><h2>Turmas e parceiros</h2><span class="note">diretas e de parceiro, tudo o que já foi fechado</span><span class="sp" style="flex:1"></span><button class="btn ghost sm" data-act="parc">+ turma de parceiro</button><button class="btn sm" data-act="addt">+ nova turma</button></div>
+    <div class="vmtop"><h2>Turmas e parceiros</h2><span class="note">diretas e de parceiro, tudo o que já foi fechado</span><span class="sp" style="flex:1"></span><button class="btn sm vozbtn" data-voz title="Lançar um pagamento falando ou escrevendo (Win+H liga o ditado do Windows)">🎤 Lançar pagamento</button><button class="btn ghost sm" data-act="parc">+ turma de parceiro</button><button class="btn sm" data-act="addt">+ nova turma</button></div>
     <div class="vmcards">
      <div class="vmc lucro"><div class="vmcl"><span class="vmci">↗</span>Lucro previsto · total</div><b class="${G.l >= 0 ? 'g' : 'r'} vx" data-vx="l|*">${BRL(G.l)}</b>
       <div class="vmmeta"><span>diretas <b class="vx" data-vx="l|direta">${BRL(dir.l)}</b> · parceiro <b class="vx" data-vx="l|par">${BRL(par.l)}</b></span><span>margem ${G.c ? PCT(G.m) : '—'}</span></div><div class="vmbar fxsplit"><i style="width:${G.f ? dir.f / G.f * 100 : 0}%;background:var(--teal)"></i><i style="width:${G.f ? par.f / G.f * 100 : 0}%;background:var(--p)"></i></div></div>
