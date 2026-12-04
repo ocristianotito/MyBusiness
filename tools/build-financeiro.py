@@ -256,15 +256,17 @@ rep("function acrDe(i){", "const EXTRAS=[{k:'acril',n:'Acrílico',f:'comAcril'},
     "function extOn(e,com){const c=com&&typeof com==='object'?com[e.k]:com===undefined?S.orc[e.f]:(e.k==='acril'?com:S.orc[e.f]);return !!c&&baseExt(e,com)>0}\n"
     "function extQ(e,q,i,com){return extOn(e,com)?Math.round(extDe(e,i,com)*q*100)/100:0}\n"
     "function acrQ(q,i,com){return EXTRAS.reduce((s,e)=>s+extQ(e,q,i,com),0)}\n"
-    "function orcTotA(m,q,i,com){return orcTot(m,q,i)+acrQ(q,i,com)}\n"
+    "/* adicionais (acrílico, foto vegetal, foto família) só nos convites luxo: modelo com Simples no nome fica sem eles */\n"
+    "function semAdic(m){const M=modelOf(m);return !!M&&/simples/i.test(String(M.nome||''))}\n"
+    "function orcTotA(m,q,i,com){return orcTot(m,q,i)+(semAdic(m)?0:acrQ(q,i,com))}\n"
     "function acrAberto(){try{return localStorage.getItem('cc.orcAcr')==='1'}catch(e){return false}}\n"
     "function acrDe(i){")
 rep(" if(t.dataset.ac!==undefined){", " if(t.dataset.ext!==undefined){const k=t.dataset.ext,v=num(t.value);if(k==='ffFV'||EXTRAS.some(x=>x.k===k))S.orc[k]=isNaN(v)||v<=0?0:v;EXTRAS.forEach(e=>{if(!(baseExt(e)>0)&&!(e.k==='ffAd'&&(+S.orc.ffAd>0||+S.orc.ffFV>0)))S.orc[e.f]=false});return render()}\n"
     " if(t.dataset.ffmodo!==undefined){S.orc.ffModo=t.value;return render()}\n"
     " if(t.dataset.exton!==undefined){const e=EXTRAS.find(x=>x.k===t.dataset.exton);if(e)S.orc[e.f]=t.checked;return render()}\n if(t.dataset.ac!==undefined){")
 rep("<th>Total</th><th>Por convite</th><th></th></tr>${rows.map(q=>{const t=orcTot(m.id,q,per);",
-    "${EXTRAS.filter(e=>extOn(e)).map(e=>`<th>${e.n}${e.k==='ffAd'?(ffModo()==='fv'?' (frente e verso)':' (só frente)'):''}</th>`).join('')}<th>Total</th><th>Por convite</th><th></th></tr>${rows.map(q=>{const t=orcTotA(m.id,q,per);")
-rep("${xs.map(c=>inp(c.k,q)).join('')}<td class=\"tt\">", "${xs.map(c=>inp(c.k,q)).join('')}${EXTRAS.filter(e=>extOn(e)).map(e=>`<td style=\"text-align:right\">${BRL(extQ(e,q,per))}</td>`).join('')}<td class=\"tt\">")
+    "${EXTRAS.filter(e=>extOn(e)&&!semAdic(m.id)).map(e=>`<th>${e.n}${e.k==='ffAd'?(ffModo()==='fv'?' (frente e verso)':' (só frente)'):''}</th>`).join('')}<th>Total</th><th>Por convite</th><th></th></tr>${rows.map(q=>{const t=orcTotA(m.id,q,per);")
+rep("${xs.map(c=>inp(c.k,q)).join('')}<td class=\"tt\">", "${xs.map(c=>inp(c.k,q)).join('')}${EXTRAS.filter(e=>extOn(e)&&!semAdic(m.id)).map(e=>`<td style=\"text-align:right\">${BRL(extQ(e,q,per))}</td>`).join('')}<td class=\"tt\">")
 rep(" const cs=OCOLS.filter(c=>!c.x||S.mcols[m.id]),xs=m.xc||[],rows=rowsOf(m);",
     " const usaCol=k=>Object.keys(S.orc.ed).some(x=>x.indexOf(m.id+'|')===0&&x.endsWith('|'+k)&&+S.orc.ed[x]>0);\n"
     " const cs=OCOLS.filter(c=>(!c.x||S.mcols[m.id])&&((c.k!=='veg'&&c.k!=='fam')||usaCol(c.k))),xs=m.xc||[],rows=rowsOf(m);")

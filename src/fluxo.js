@@ -906,7 +906,7 @@
     const lista = op.mids.map(dadosM).filter(Boolean), multi = lista.length > 1;
     const fmtForm = fmtN;
     const extN = typeof EXTRAS !== 'undefined' ? EXTRAS.filter((e) => op.extras && op.extras[e.k]).map((e) => e.n.toLowerCase() + (e.k === 'ffAd' ? (op.extras.ffModo === 'fv' ? ' frente e verso' : ' só frente') : '')) : [];
-    const desc = (d) => [op.desc, d.M.capa, extN.length ? 'Com ' + extN.join(', ').replace(/, ([^,]*)$/, ' e $1') : ''].filter(Boolean).map(esc).join(' · ');
+    const desc = (d) => [op.desc, d.M.capa, extN.length && !(typeof semAdic === 'function' && semAdic(d.M.id)) ? 'Com ' + extN.join(', ').replace(/, ([^,]*)$/, ' e $1') : ''].filter(Boolean).map(esc).join(' · ');
     const bloco = (d) => `<section class="modelo${multi ? ' quebra' : ''}" style="${tomDe(d.M.id)}">
       ${multi ? `<div class="mtop"><b>Convite ${esc(d.tam)}</b>${desc(d) ? `<i>${desc(d)}</i>` : ''}</div>` : ''}
       ${d.fotos.length ? `<div class="fotos n${d.fotos.length}">${d.fotos.map((u) => `<img src="${u}">`).join('')}</div>` : ''}
