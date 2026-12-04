@@ -902,6 +902,7 @@ document.addEventListener('click',e=>{
   if(modal.id==null)S.parc.push(Object.assign({id:Date.now()},dados));
   else Object.assign(S.parc.find(p=>p.id===modal.id),dados);
   if(window.__saidasSalvar)window.__saidasSalvar('p',modal.id==null?S.parc[S.parc.length-1]:S.parc.find(p=>p.id===modal.id));
+  if(window.__pgtoSalvar)window.__pgtoSalvar(modal.id==null?S.parc[S.parc.length-1]:S.parc.find(p=>p.id===modal.id));
   modal=null}
 
  /* despesas */

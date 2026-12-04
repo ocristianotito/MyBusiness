@@ -458,6 +458,65 @@
   }
   document.addEventListener('click', (e) => { const b = e.target.closest('[data-voz]'); if (b) { e.stopPropagation(); janelaVoz(); } }, true);
 
+  /* ===== janela da turma de parceiro, simplificada =====
+     Os mesmos campos (os ids não mudam, o Salvar do Financeiro continua igual), organizados em blocos:
+     Turma · Convites · Valores (com "registrar pagamento" com data) · Custos · Mais opções (recolhido). */
+  let pgPend = [];   // pagamentos registrados na janela aberta, gravados ao Salvar
+  function arrumarParc(dlg) {
+    if (!dlg || dlg.dataset.arr) return; dlg.dataset.arr = '1'; pgPend = [];
+    const fg = dlg.querySelector('.fg'); if (!fg) return;
+    const lab = (id) => { const e = dlg.querySelector('#' + id); return e ? e.closest('label') : null; };
+    const sec = (titulo, cls) => { const d = document.createElement('div'); d.className = 'psec ' + (cls || ''); d.innerHTML = `<div class="psech">${titulo}</div><div class="psecg"></div>`; return d; };
+    const pon = (box, els) => els.filter(Boolean).forEach((e) => box.querySelector('.psecg').appendChild(e));
+    const ren = (id, t) => { const l = lab(id); if (l && l.firstChild && l.firstChild.nodeType === 3) l.firstChild.textContent = t; };
+    ren('p-nome', 'Nome da turma'); ren('p-data', 'Data do fechamento'); ren('p-qtd', 'Quantidade total (se não usar luxo + simplificado)');
+    ren('p-total', 'Valor total do contrato (R$)'); ren('p-rec', 'Total já recebido (R$)'); ren('p-ano', 'Ano'); ren('p-mes', 'Mês');
+    const calc = dlg.querySelector('[data-act="calcparc"]'), calcBox = calc ? calc.parentElement : null;
+    const s1 = sec('1 · Turma'), s2 = sec('2 · Convites'), s3 = sec('3 · Valores e pagamentos', 'pval'), s4 = sec('4 · Custos'), s5 = document.createElement('details');
+    s5.className = 'psec pmais'; s5.innerHTML = '<summary>Mais opções <small>valor unitário, entrada combinada</small></summary><div class="psecg"></div>';
+    pon(s1, [lab('p-nome'), lab('p-parc'), lab('p-data'), lab('p-ano'), lab('p-mes'), lab('p-ped')]);
+    pon(s2, [lab('p-modelo'), lab('p-form'), lab('p-luxo'), lab('p-simp'), lab('p-foto'), lab('p-qtd'), calcBox]);
+    pon(s3, [lab('p-total'), lab('p-rec')]);
+    const res = document.createElement('div'); res.className = 'pres'; s3.querySelector('.psecg').appendChild(res);
+    const pg = document.createElement('div'); pg.className = 'ppg';
+    const hoje = new Date(), iso = hoje.getFullYear() + '-' + String(hoje.getMonth() + 1).padStart(2, '0') + '-' + String(hoje.getDate()).padStart(2, '0');
+    pg.innerHTML = `<b>Registrar pagamento</b><div class="ppgr"><input id="pg-v" inputmode="decimal" placeholder="Valor (R$)"><input id="pg-d" type="date" value="${iso}"><button type="button" class="btn sm" id="pg-add">Somar ao recebido</button></div><div class="ppgl" id="pg-l"></div>`;
+    s3.querySelector('.psecg').appendChild(pg);
+    pon(s4, [lab('p-custo'), dlg.querySelector('.sitens')]);
+    pon(s5, [lab('p-unit'), lab('p-ent'), lab('p-entv')]);
+    [s1, s2, s3, s4, s5].forEach((x) => fg.appendChild(x));
+    [...fg.children].forEach((ch) => { if (!ch.classList.contains('psec')) s5.querySelector('.psecg').appendChild(ch); });
+    fg.classList.add('pfg');
+    const nota = dlg.querySelector('.fg + p.note'); if (nota) nota.classList.add('pnota');
+    // histórico de pagamentos já registrados
+    const p = (S.parc || []).find((x) => modal && x.id === modal.id), hist = (p && p.pgts) || [];
+    const vv = (id) => parseV((dlg.querySelector('#' + id) || {}).value) || 0;
+    const pinta = () => {
+      const tot = vv('p-total'), rec = vv('p-rec'), falta = Math.max(0, tot - rec), pc = tot ? Math.min(100, rec / tot * 100) : 0;
+      res.innerHTML = tot ? `<div class="presb"><i style="width:${pc}%"></i></div><span>Recebido <b>${BRL(rec)}</b> · falta <b class="${falta > 0.005 ? 'o' : 'g'}">${BRL(falta)}</b> · ${Math.round(pc)}%</span>` : '<span class="note">Preencha o valor total para ver quanto falta.</span>';
+      const l = dlg.querySelector('#pg-l');
+      if (l) l.innerHTML = hist.concat(pgPend.map((x) => Object.assign({ novo: 1 }, x))).slice(-8).map((x) => `<span class="${x.novo ? 'novo' : ''}">${x.d.split('-').reverse().slice(0, 2).join('/')} · ${BRL(x.v)}${x.novo ? ' (ao salvar)' : ''}</span>`).join('') || '<span class="note">Nenhum pagamento registrado por aqui ainda.</span>';
+    };
+    dlg.addEventListener('input', (e) => { if (e.target.id === 'p-total' || e.target.id === 'p-rec') pinta(); });
+    dlg.querySelector('#pg-add').addEventListener('click', () => {
+      const v = vv('pg-v'), d = (dlg.querySelector('#pg-d') || {}).value; if (!(v > 0) || !d) { const i = dlg.querySelector('#pg-v'); if (i) i.focus(); return; }
+      const r = dlg.querySelector('#p-rec'); r.value = fmtV(r2(vv('p-rec') + v)); pgPend.push({ v, d }); dlg.querySelector('#pg-v').value = ''; pinta();
+    });
+    pinta();
+  }
+  new MutationObserver(() => { const d = document.querySelector('.ov .dlg.pt'); if (d) arrumarParc(d); }).observe(document.body, { childList: true, subtree: true });
+  // ao Salvar: cada pagamento vira entrada no dia dele (e não de novo pela comparação automática)
+  window.__pgtoSalvar = (p) => {
+    if (!p || !pgPend.length) return;
+    const c = cx(), chave = 'pc:' + p.id, desc = (p.nome || 'Turma de parceiro') + ' · ' + String(p.parceiro || 'parceiro').trim();
+    p.pgts = (p.pgts || []).concat(pgPend.map((x) => ({ v: x.v, d: x.d })));
+    pgPend.forEach((x) => { const [y, m, d] = x.d.split('-').map(Number), mes = y + '-' + String(m).padStart(2, '0');
+      const ja = c.mov.find((e) => e.auto === chave && e.mes === mes && e.dia === d);
+      if (ja) ja.valor = r2((+ja.valor || 0) + x.v); else c.mov.push({ id: uid(), tipo: 'e', grupo: 'parceiros', desc, valor: x.v, dia: d, mes, pago: true, turmaId: '', cat: 'Parceiro', auto: chave }); });
+    pgPend = [];
+    if (foto) foto = tirar();
+  };
+
   /* ===== aba Financeiro (resultado das turmas e parceiros), no mesmo estilo da Visão do mês ===== */
   /* parceiro padrão: na Cristiano Convites, as turmas de parceiro vêm do cerimonial OLIMPO */
   function parceiroPadrao() {

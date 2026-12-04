@@ -310,7 +310,7 @@ rep("Total = convite unitário × quantidade + Vegetal + Família + Layout", "To
 rep("${window.__pedidoCampo?window.__pedidoCampo(x,'p-ped'):''}", "${window.__saidasCampo?window.__saidasCampo(x,'p'):''}${window.__pedidoCampo?window.__pedidoCampo(x,'p-ped'):''}")
 rep("${window.__pedidoCampo?window.__pedidoCampo(x,\'ed-ped\'):\'\'}", "${window.__saidasCampo?window.__saidasCampo(x,\'t\'):\'\'}${window.__pedidoCampo?window.__pedidoCampo(x,\'ed-ped\'):\'\'}")
 rep("const pd=document.getElementById('ed-ped');if(pd)x.pedido=pd.value}", "const pd=document.getElementById('ed-ped');if(pd)x.pedido=pd.value;if(window.__saidasSalvar)window.__saidasSalvar('t',x)}")
-rep("  else Object.assign(S.parc.find(p=>p.id===modal.id),dados);", "  else Object.assign(S.parc.find(p=>p.id===modal.id),dados);\n  if(window.__saidasSalvar)window.__saidasSalvar('p',modal.id==null?S.parc[S.parc.length-1]:S.parc.find(p=>p.id===modal.id));")
+rep("  else Object.assign(S.parc.find(p=>p.id===modal.id),dados);", "  else Object.assign(S.parc.find(p=>p.id===modal.id),dados);\n  if(window.__saidasSalvar)window.__saidasSalvar('p',modal.id==null?S.parc[S.parc.length-1]:S.parc.find(p=>p.id===modal.id));\n  if(window.__pgtoSalvar)window.__pgtoSalvar(modal.id==null?S.parc[S.parc.length-1]:S.parc.find(p=>p.id===modal.id));")
 # janela "Custo da turma": um </div> sobrando fechava a janela antes da hora (o texto final e os botões Salvar/Cancelar ficavam fora dela)
 rep("A entrada de cada formando se edita na própria lista.</p></div>", "A entrada de cada formando se edita na própria lista.</p>")
 (root / 'src' / 'financeiro.html').write_text(doc, encoding='utf-8')
