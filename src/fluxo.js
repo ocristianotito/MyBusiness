@@ -813,6 +813,13 @@
     opts.sort((a, b) => a.q - b.q);
     return { opts: opts.slice(0, 6) };
   }
+  // quantidade própria de um modelo (ex.: 20 do luxo e 150 do simples); vazio = usa as quantidades gerais
+  function opcoesModelo(mid) {
+    const e = document.querySelector('[data-opq="' + mid + '"]'); if (!e || !e.value.trim()) return null;
+    const nf = parseInt((document.getElementById('op-nf') || {}).value, 10) || 0;
+    const qs = [...new Set((e.value.match(/\d+/g) || []).map(Number).filter((n) => n > 0))].sort((a, b) => a - b).slice(0, 6);
+    return qs.length ? qs.map((q) => (nf ? { q, cpf: q / nf, nf } : { q })) : null;
+  }
   function janelaOrcPdf() {
     const ms = (S.orc && S.orc.models) || []; if (!ms.length) return;
     const mid = (ms.find((x) => x.id === S.orcM) || ms[0]).id, per = S.orcP || 0;
@@ -825,6 +832,7 @@
        <label>Convites por formando<input id="op-cpf" value="${esc(orcUlt.cpf || '')}" placeholder="Ex.: 5 / 10 / 15 / 20"></label>
        <label style="grid-column:1/-1">Quantidades de convites<input id="op-q" placeholder="Ex.: 135 / 225 / 305 (ou deixe vazio e use formandos × convites por formando)"></label>
        <div class="opcalc" id="op-calc" style="grid-column:1/-1"></div>
+       <div class="opqm" id="op-qm" style="grid-column:1/-1"></div>
        <label style="grid-column:1/-1">Descrição abaixo do tamanho<input id="op-desc" value="${esc(orcUlt.desc != null ? orcUlt.desc : 'Capa dura 3 partes')}" placeholder="Ex.: Capa dura 3 partes"></label>
        <label>Validade (dias)<input id="op-v" inputmode="numeric" value="${esc(orcUlt.validade || 15)}"></label><span></span>
        <p class="note" style="grid-column:1/-1;margin:2px 0 0">Telefone e e-mail do rodapé: vêm de <b>Contratos → Dados da empresa</b>. Com o cabeçalho dos PDFs, o rodapé sai só com o nome (o contato já está no cabeçalho).</p></div>
@@ -838,8 +846,9 @@
       const mids = [...document.querySelectorAll('[data-opm]')].filter((c) => c.checked).map((c) => c.dataset.opm);
       if (!mids.length) { alert('Marque pelo menos um modelo.'); return; }
       const oo = opcoes(); if (oo.erro) { alert(oo.erro); return; }
-      const op = { mids, per: +g('op-p'), para: g('op-para').trim(), opts: oo.opts, qs: oo.opts.map((x) => x.q), tabela: document.getElementById('op-tab').checked, extras: Object.assign(Object.fromEntries([...document.querySelectorAll('[data-opext]')].map((c) => [c.dataset.opext, c.checked])), { ffModo: (document.getElementById('op-ffmodo') || {}).value || 'f' }), desc: g('op-desc').trim(), validade: parseInt(g('op-v'), 10) || 0, obs: g('op-obs').trim() };
-      if (!op.qs.length && !op.tabela) { alert('Informe pelo menos uma quantidade (ex.: 135 / 225 / 305), ou os formandos e os convites por formando, ou marque "Mostrar também a tabela completa".'); return; }
+      const porM = {}; mids.forEach((m) => { const o = mids.length > 1 ? opcoesModelo(m) : null; if (o) porM[m] = o; });
+      const op = { mids, porM, nf: parseInt(g('op-nf'), 10) || 0, per: +g('op-p'), para: g('op-para').trim(), opts: oo.opts, qs: oo.opts.map((x) => x.q), tabela: document.getElementById('op-tab').checked, extras: Object.assign(Object.fromEntries([...document.querySelectorAll('[data-opext]')].map((c) => [c.dataset.opext, c.checked])), { ffModo: (document.getElementById('op-ffmodo') || {}).value || 'f' }), desc: g('op-desc').trim(), validade: parseInt(g('op-v'), 10) || 0, obs: g('op-obs').trim() };
+      if (!op.qs.length && !op.tabela && !mids.every((m) => porM[m])) { alert('Informe pelo menos uma quantidade (ex.: 135 / 225 / 305), ou os formandos e os convites por formando, ou marque "Mostrar também a tabela completa".'); return; }
       orcUlt = { validade: op.validade, obs: op.obs, tabela: op.tabela, desc: op.desc, todos: mids.length === ms.length, cpf: g('op-cpf').trim() }; try { localStorage.setItem('cc.orcPdf', JSON.stringify(orcUlt)); } catch (er) {}
       ok.disabled = true; ok.textContent = 'Gerando…';
       try { await gerarOrcPdf(op); if (ov) { ov.remove(); ov = null; } } catch (er) { ok.disabled = false; ok.textContent = 'Gerar PDF'; alert(er.message || er); }
@@ -849,6 +858,13 @@
     const calc = () => { const el = ov && ov.querySelector('#op-calc'); if (!el) return; const oo = opcoes();
       el.innerHTML = oo.erro ? `<span class="err">${esc(oo.erro)}</span>` : oo.opts.length ? 'Opções no PDF: ' + oo.opts.map((x) => `<b>${x.q} convites</b>${x.cpf ? ` <small>(${fmtN(x.cpf)} por formando${x.nf ? ' · ' + fmtN(x.nf) + ' formandos' : ''})</small>` : ''}`).join(' · ') : ''; };
     if (ov) { ['op-nf', 'op-cpf', 'op-q'].forEach((id) => { const i = ov.querySelector('#' + id); if (i) i.addEventListener('input', calc); }); calc(); }
+    // com dois ou mais modelos: uma quantidade para cada um (opcional)
+    const qmVal = {};
+    const pintaQm = () => { const box = ov && ov.querySelector('#op-qm'); if (!box) return;
+      box.querySelectorAll('[data-opq]').forEach((i) => { qmVal[i.dataset.opq] = i.value; });
+      const marc = [...ov.querySelectorAll('[data-opm]')].filter((c) => c.checked).map((c) => c.dataset.opm);
+      box.innerHTML = marc.length > 1 ? `<b>Quantidade de cada modelo</b> <small class="note">opcional · vazio usa as quantidades acima · ex.: 20 do luxo e 150 do simples</small><div class="opqg">${marc.map((m) => { const M = modelOf(m); return `<label style="${tomDe(m)}"><span class="opqn">${esc(M ? M.nome : m)}</span><input data-opq="${m}" inputmode="numeric" value="${esc(qmVal[m] || '')}" placeholder="Ex.: 20"></label>`; }).join('')}</div>` : ''; };
+    if (ov) { ov.addEventListener('change', (e) => { if (e.target.closest('[data-opm],#op-todos')) setTimeout(pintaQm, 0); }); pintaQm(); }
     const td = ov && ov.querySelector('#op-todos');
     if (td) { td.addEventListener('change', () => ov.querySelectorAll('[data-opm]').forEach((c) => { c.checked = td.checked; }));
       ov.querySelectorAll('[data-opm]').forEach((c) => c.addEventListener('change', () => { td.checked = [...ov.querySelectorAll('[data-opm]')].every((x) => x.checked); })); }
@@ -873,7 +889,9 @@
         const ex = linhas.find((x) => x.q === q), base = ex || linhas.filter((x) => x.q < q).pop() || linhas[0], un = base.t / base.q;
         return { ...optDe(q), val: Math.round((ex ? ex.t : un * q) * 100) / 100 };
       };
-      return { M, linhas, alvos: linhas.length ? qs.map(preco) : [], tam: tamanho(M.nome), fotos: (M.fotos || []).slice(0, MAXF) };
+      const proprias = op.porM && op.porM[mid];   // quantidades só deste modelo
+      const alvos = !linhas.length ? [] : proprias ? proprias.map((o) => Object.assign({}, o, { val: preco(o.q).val })) : qs.map(preco);
+      return { M, linhas, alvos, proprias: !!proprias, tam: tamanho(M.nome), fotos: (M.fotos || []).slice(0, MAXF) };
     };
     const lista = op.mids.map(dadosM).filter(Boolean), multi = lista.length > 1;
     const fmtForm = fmtN;
@@ -890,7 +908,14 @@
       ${d.linhas.map((x) => `<tr class="${d.alvos.some((a) => a.q === x.q) ? 'hl' : ''}"><td>${x.q} convites</td><td class="n">${BRL(x.t / x.q)}</td><td class="n">${BRL(x.t)}</td></tr>`).join('')}</tbody></table>` : ''}
     </section>`;
     // vários modelos: comparativo na primeira página (modelo × quantidade)
-    const comparativo = multi && qs.length ? `<div class="sec">Comparativo dos modelos</div><table class="cmp"><thead><tr><th>Modelo</th>${qs.map((q) => { const o = optDe(q); return `<th class="n">${q} convites${o.cpf ? `<br><span class="thf">${fmtForm(o.nf)} formandos · ${fmtForm(o.cpf)} por formando</span>` : ''}</th>`; }).join('')}</tr></thead><tbody>
+    // quantidades diferentes por modelo: resumo do pedido (cada modelo com as suas) e, com uma de cada, o total do pedido
+    const misto = multi && lista.some((d) => d.proprias);
+    const umaCada = misto && lista.every((d) => d.alvos.length === 1), totPed = umaCada ? lista.reduce((t, d) => t + d.alvos[0].val, 0) : 0;
+    const resumo = misto ? `<div class="sec">Resumo do pedido</div><table class="cmp res"><thead><tr><th>Modelo</th><th class="n">Quantidade</th><th class="n">Valor por convite</th><th class="n">Total</th></tr></thead><tbody>
+      ${lista.map((d) => d.alvos.map((a, i) => `<tr style="${tomDe(d.M.id)}"><td>${i ? '' : `<b>${esc(d.tam)}</b>${desc(d) ? `<small>${desc(d)}</small>` : ''}${d.M.video ? `<a class="vlink" href="${esc(d.M.video)}">▶ ver vídeo</a>` : ''}`}</td><td class="n"><b>${a.q} convites</b>${a.cpf ? `<small>${fmtForm(a.cpf)} por formando</small>` : ''}</td><td class="n">${BRL(a.val / a.q)}</td><td class="n"><b>${BRL(a.val)}</b></td></tr>`).join('') || `<tr style="${tomDe(d.M.id)}"><td><b>${esc(d.tam)}</b></td><td class="n" colspan="3">sem valores na tabela</td></tr>`).join('')}</tbody>
+      ${umaCada ? `<tfoot><tr><td>Total do pedido</td><td class="n">${lista.reduce((t, d) => t + d.alvos[0].q, 0)} convites</td><td class="n">${op.nf ? BRL(totPed / op.nf) + ' por formando' : ''}</td><td class="n">${BRL(totPed)}</td></tr></tfoot>` : ''}</table>
+      <p class="nota">Fotos e detalhes de cada modelo nas páginas seguintes.</p>` : '';
+    const comparativo = misto ? resumo : multi && qs.length ? `<div class="sec">Comparativo dos modelos</div><table class="cmp"><thead><tr><th>Modelo</th>${qs.map((q) => { const o = optDe(q); return `<th class="n">${q} convites${o.cpf ? `<br><span class="thf">${fmtForm(o.nf)} formandos · ${fmtForm(o.cpf)} por formando</span>` : ''}</th>`; }).join('')}</tr></thead><tbody>
       ${lista.map((d) => `<tr style="${tomDe(d.M.id)}"><td><b>${esc(d.tam)}</b>${desc(d) ? `<small>${desc(d)}</small>` : ''}${d.M.video ? `<a class="vlink" href="${esc(d.M.video)}">▶ ver vídeo</a>` : ''}</td>${qs.map((q) => { const a = d.alvos.find((x) => x.q === q); return a ? `<td class="n"><b>${BRL(a.val)}</b><small>${BRL(a.val / a.q)} por convite</small>${a.cpf ? `<small class="pf">${BRL(a.val / a.q * a.cpf)} por formando</small>` : ''}</td>` : '<td class="n">—</td>'; }).join('')}</tr>`).join('')}</tbody></table>
       <p class="nota">Fotos e detalhes de cada modelo nas páginas seguintes.</p>` : (multi ? `<p class="nota">${lista.length} modelos nas páginas seguintes.</p>` : '');
     const fim = `${op.obs ? `<div class="sec">Observações</div><div class="obs">${esc(op.obs)}</div>` : ''}
@@ -917,6 +942,7 @@
       .qs.n1 .qc{max-width:60%}.qc span.pf{color:var(--cd);font-weight:700}table.cmp td small.pf{color:var(--cd);font-weight:600}.thf{font-weight:500;text-transform:none;letter-spacing:0;color:#6b7f88}
       table{width:100%;border-collapse:collapse;margin-top:4px}th{background:#eef4f5;color:#40565f;font-size:9.5px;text-transform:uppercase;letter-spacing:.6px;text-align:left;padding:6px 8px;border-bottom:2px solid #c9d8db}
       td{padding:3.5px 8px;border-bottom:1px solid #e3eaec}td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}tr.hl td{background:var(--cl);font-weight:700}.modelo th{border-bottom-color:var(--c)}
+      table.res tfoot td{font-weight:800;font-size:13.5px;color:#0f5e59;background:#e9f7f6;border-top:2px solid #2DB5AE;padding:10px 8px}table.res td.n small{text-align:right}
       table.cmp td{padding:8px}table.cmp td small{display:block;color:#6b7f88;font-size:10px;font-weight:500}table.cmp td b{font-size:13px}table.cmp td.n b{color:var(--cd)}table.cmp tbody td{background:var(--cl);border-bottom:3px solid #fff}table.cmp tbody td:first-child{box-shadow:inset 6px 0 0 var(--c);padding-left:14px}table.cmp tbody td:first-child b{color:var(--cd)}
       .vid{display:flex;align-items:center;gap:14px;border:1px solid #c9d8db;border-radius:10px;padding:10px 12px;margin:0 0 12px;text-decoration:none;color:#1c2b33;page-break-inside:avoid}
       .vid img{width:26mm;height:26mm;image-rendering:pixelated;flex-shrink:0}.vid{border-color:var(--cb)}.vid b{display:block;font-size:14px;color:var(--cd)}.vid small{display:block;color:#40565f;font-size:11px;margin:2px 0}.vid em{font-style:normal;color:#147a74;font-size:10px;word-break:break-all;text-decoration:underline}

@@ -489,3 +489,9 @@ body.fin .dlg>.acts,body.fin .dlg .acts:last-child{position:sticky;bottom:-22px;
 .dmarea button{flex:1;background:none;border:0;color:var(--c-mu);border-radius:6px;padding:7px 3px;font:inherit;font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap}
 .dmarea button.on{background:var(--c-teal);color:#06201f}
 .cardk .foot{flex-wrap:wrap}.cardk .chip.mesx{white-space:normal;text-align:left}
+/* PDF do orçamento: quantidade de cada modelo */
+body.fin .opqm:empty{display:none}
+body.fin .opqm{border:1px solid var(--c-bd);border-radius:var(--r-ctl);background:var(--c-sunk);padding:10px 12px}
+body.fin .opqg{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px;margin-top:8px}
+body.fin .opqg label{display:flex;flex-direction:column;gap:4px;border-left:3px solid var(--c);padding-left:8px}
+body.fin .opqn{font-size:12px;font-weight:600;color:var(--c-tx)}
