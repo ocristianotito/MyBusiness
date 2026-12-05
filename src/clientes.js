@@ -97,7 +97,7 @@ function secSemana(c) {
   const DS = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
   return `<div class="sect ksem">${off === 0 ? 'Esta semana' : off === 1 ? 'Próxima semana' : off === -1 ? 'Semana passada' : 'Semana'} <small class="note">${dm(a)} a ${dm(b)}</small><span class="sp"></span><button type="button" class="btn ghost sm" data-cla="sem" data-d="-1" title="Semana anterior">◂</button><button type="button" class="btn ghost sm" data-cla="sem" data-d="1" title="Próxima semana">▸</button></div>
   <div class="ksl">${l.map(([id, x]) => { const d = parseD(x.prazo), done = isDone(x); return `<button type="button" class="linkrow${done ? ' feito' : ''}" data-cla="pedido" data-id="${esc(id)}"><span class="kdia">${DS[d.getDay()]} ${dm(d)}</span><span class="kt">${esc(String(x.title || '').replace(new RegExp('^' + String(c.nome || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*·\\s*'), ''))}${x.sub ? `<small>${esc(x.sub)}</small>` : ''}</span><em>${done ? '✓ entregue' : esc(colById(colOf(x)).name)}</em></button>`; }).join('') || '<p class="note" style="margin:0">Nenhuma demanda deste cliente nesta semana.</p>'}</div>
-  <div class="kimp">${modal.imp ? `<textarea id="k-imp" placeholder="Copie as linhas da planilha (com o cabeçalho: Data, Post, Formato…) e cole aqui"></textarea><div class="acts" style="margin:6px 0 0;justify-content:flex-start"><button type="button" class="btn sm" data-cla="impok">Criar demandas</button><button type="button" class="btn ghost sm" data-cla="impno">Cancelar</button></div>` : '<button type="button" class="btn ghost sm" data-cla="imp">Importar posts (colar da planilha)</button>'}</div>`;
+  <div class="kimp">${modal.imp ? `<textarea id="k-imp" placeholder="Cole aqui o bloco gerado no chat ou as linhas da planilha (com o cabeçalho: Data, Post, Formato…)"></textarea><label class="ksub"><input type="checkbox" id="k-subst" checked> <span><b>Substituir tudo do período</b> · os posts deste cliente entre a primeira e a última data coladas são trocados pelo que foi colado (os que saíram do texto são apagados; os entregues ficam)</span></label><div class="acts" style="margin:6px 0 0;justify-content:flex-start"><button type="button" class="btn sm" data-cla="impok">Criar demandas</button><button type="button" class="btn ghost sm" data-cla="impno">Cancelar</button></div>` : '<button type="button" class="btn ghost sm" data-cla="imp">Importar posts (colar da planilha)</button>'}</div>`;
 }
 function colPosts() {
   const cs = C().cols, achar = cs.find((x) => semAc(x.name) === 'MIDIA SOCIAL'); if (achar) return achar.id;
@@ -127,14 +127,14 @@ function cliTabela(txt) {
   row.push(f.trim()); if (row.some((x) => x)) out.push(row);
   return out;
 }
-function importarPosts(cid, txt) {
+function importarPosts(cid, txt, substituir) {
   const cli = clients.get(cid) || modal.c;
   const ls = cliTabela(txt);
   const hi = ls.findIndex((r) => r.some((x) => semAc(x) === 'DATA') && r.some((x) => semAc(x) === 'POST'));
   if (hi < 0) return { erro: 'Não achei o cabeçalho com as colunas "Data" e "Post". Copie as linhas da planilha junto com o cabeçalho.' };
   const H = ls[hi].map(semAc), col = (n) => H.indexOf(n);
   const cD = col('DATA'), cP = col('POST'), cF = col('FORMATO'), cT = col('TELAS'), cPi = col('PILAR'), cS = col('STATUS'), cO = H.findIndex((x) => /^OBSERVA/.test(x)), cR = H.findIndex((x) => /^ROTEIRO/.test(x)), cPr = H.findIndex((x) => /^PROMPT/.test(x));
-  let novos = 0, atual = 0, tirados = 0; const colM = colPosts(), vistos = new Set(), porDia = new Map();
+  let novos = 0, atual = 0, tirados = 0; const colM = colPosts(), vistos = new Set(), porDia = new Map(), novosIds = new Set(), movidos = new Set();
   ls.slice(hi + 1).forEach((r) => { const d = cliLerData(r[cD]); if (d && r[cP]) porDia.set(d, (porDia.get(d) || 0) + 1); });
   ls.slice(hi + 1).forEach((r) => {
     const data = cliLerData(r[cD]), post = r[cP] || ''; if (!data || !post) return;
@@ -142,7 +142,11 @@ function importarPosts(cid, txt) {
     // o mesmo post: mesmo dia e mesmo nome; se o nome mudou (bloco gerado de novo), o post importado daquele dia
     const chave = data + '|' + post, doDia = [...cards.entries()].filter(([, x]) => x.clientId === cid && x.postKey && x.prazo === data);
     const umNoDia = (porDia.get(data) || 0) === 1;   // com dois posts no mesmo dia, só o nome exato diz qual é qual
-    const ja = doDia.find(([, x]) => x.postKey === chave) || (umNoDia && doDia.length ? doDia.slice().sort((a, b) => (b[1].atualizado || 0) - (a[1].atualizado || 0))[0] : null);
+    // mesmo post com a data mudada: o mesmo nome em outro dia (o mais perto) é movido, não duplicado
+    const nomeP = semAc(post), mesmoNome = [...cards.entries()].filter(([k, x]) => x.clientId === cid && x.postKey && !vistos.has(k) && semAc(String(x.postKey).split('|').slice(1).join('|')) === nomeP)
+      .sort((a, b) => Math.abs(new Date(a[1].prazo) - new Date(data)) - Math.abs(new Date(b[1].prazo) - new Date(data)))[0];
+    const ja = doDia.find(([, x]) => x.postKey === chave) || mesmoNome || (umNoDia && doDia.length ? doDia.slice().sort((a, b) => (b[1].atualizado || 0) - (a[1].atualizado || 0))[0] : null);
+    if (ja && ja[1].prazo && ja[1].prazo !== data) movidos.add(ja[1].prazo);
     // os outros posts importados do mesmo dia são repetidos (de importações com nomes diferentes): saem, menos os já entregues
     if (umNoDia) doDia.forEach(([k, x]) => { if (ja && k !== ja[0] && !isDone(x) && !vistos.has(k)) { cards.delete(k); tirados++; } });
     if (ja) vistos.add(ja[0]);
@@ -151,8 +155,13 @@ function importarPosts(cid, txt) {
         cR >= 0 && r[cR] ? 'ROTEIRO\n' + r[cR] : '', cPr >= 0 && r[cPr] ? 'PROMPTS\n' + r[cPr] : ''].filter(Boolean).join('\n\n'), atualizado: Date.now() };
     const pub = st === 'PUBLICADO';
     if (ja) { const x = Object.assign({}, ja[1], base); if (pub && !isDone(x)) { x.col = colEnt(); x.entregueEm = Date.now(); } cards.set(ja[0], x); atual++; }
-    else { const col2 = pub ? colEnt() : colM; cards.set(newId(), Object.assign({ col: col2, ord: endOrd(col2), labels: [], check: [], prio: 'media', criado: Date.now(), luxo: '', simp: '', foto: '', modelo: '', resp: '', colacao: '' }, base, pub ? { entregueEm: Date.now() } : {})); novos++; }
+    else { const col2 = pub ? colEnt() : colM, nid = newId(); novosIds.add(nid); cards.set(nid, Object.assign({ col: col2, ord: endOrd(col2), labels: [], check: [], prio: 'media', criado: Date.now(), luxo: '', simp: '', foto: '', modelo: '', resp: '', colacao: '' }, base, pub ? { entregueEm: Date.now() } : {})); novos++; }
   });
+  // substituir: o que era deste cliente no período colado e não veio no texto sai (menos os entregues)
+  if (substituir && porDia.size) {
+    const ds = [...porDia.keys(), ...movidos].sort(), ini = ds[0], fim = ds[ds.length - 1];
+    [...cards.entries()].forEach(([k, x]) => { if (x.clientId === cid && x.postKey && !isDone(x) && x.prazo >= ini && x.prazo <= fim && !vistos.has(k) && !novosIds.has(k)) { cards.delete(k); tirados++; } });
+  }
   persist(); return { novos, atual, tirados };
 }
 
@@ -278,9 +287,9 @@ function clientesModalClick(t, act) {
   if (a === 'impok') {
     const txt = ($('k-imp') || {}).value || ''; readCli();
     const cid = modal.id; clients.set(cid, Object.assign({}, clients.get(cid) || {}, modal.c));
-    const r = importarPosts(cid, txt); if (r.erro) { $('k-err').textContent = r.erro; return; }
+    const sub = !!($('k-subst') || {}).checked; const r = importarPosts(cid, txt, sub); if (r.erro) { $('k-err').textContent = r.erro; return; }
     modal.imp = false; renderCli(); render();
-    return toast(r.novos + ' demanda(s) criada(s)' + (r.atual ? ', ' + r.atual + ' atualizada(s)' : '') + (r.tirados ? ', ' + r.tirados + ' repetida(s) removida(s)' : '') + ' nas Demandas (etapa MÍDIA SOCIAL).');
+    return toast(r.novos + ' demanda(s) criada(s)' + (r.atual ? ', ' + r.atual + ' atualizada(s)' : '') + (r.tirados ? ', ' + r.tirados + ' removida(s)' : '') + ' nas Demandas (etapa MÍDIA SOCIAL).');
   }
   if (a === 'ct') { const k = b.dataset.k; modal = null; renderModal(); goModule('contratos'); return openCt(k); }
   if (a === 'novoct') { readCli(); const id = modal.id; modal = null; renderModal(); goModule('contratos'); return openCt(null, id); }

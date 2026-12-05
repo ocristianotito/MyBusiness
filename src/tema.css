@@ -543,3 +543,4 @@ body.fin .sitens{background:transparent;border:0;padding:0}
 .kprx{background:none;border:0;color:var(--c-mu);cursor:pointer;font-size:13px;border-radius:6px;padding:2px}.kprx:hover{color:var(--c-red);background:rgba(248,113,104,.12)}
 .kpr.feito{opacity:.6}.kpr.rep{border-color:#5c4b14}
 .kprep{font-style:normal;font-size:10px;font-weight:700;color:#f4d27a;background:#3a2c14;border-radius:4px;padding:1px 5px;margin-left:4px}
+.ksub{display:flex;gap:8px;align-items:flex-start;font-size:12px;color:var(--c-mu);margin-top:6px;line-height:1.4}.ksub input{margin:2px 0 0;width:auto;flex-shrink:0}.ksub b{color:var(--c-tx)}
