@@ -527,3 +527,19 @@ body.fin details.pmais summary{cursor:pointer;font-size:12px;font-weight:700;let
 body.fin details.pmais summary small{text-transform:none;letter-spacing:0;font-weight:400;margin-left:6px}
 body.fin details.pmais[open] summary{margin-bottom:10px}
 body.fin .sitens{background:transparent;border:0;padding:0}
+/* cliente: pedidos compactos por mês */
+.kpsect{display:flex;align-items:center;gap:6px}.kpsect .sp{flex:1}.kpsect .btn{margin:0;padding:3px 10px}
+.kpedl{display:flex;flex-direction:column;gap:2px;max-height:340px;overflow-y:auto;padding-right:4px}
+.kpgh{display:flex;align-items:center;gap:8px;width:100%;background:none;border:0;color:var(--c-tx);font:inherit;font-size:12.5px;font-weight:700;padding:6px 2px;cursor:pointer;text-align:left}
+.kpgh em{font-style:normal;color:var(--c-mu);font-weight:500;margin-left:auto}
+.kpr{display:grid;grid-template-columns:18px minmax(0,1fr) 16px 26px;gap:6px;align-items:center;background:var(--c-card2);border:1px solid var(--c-bd);border-radius:8px;padding:3px 6px;margin-bottom:3px}
+.kpr input{margin:0;width:auto}
+.kprt{display:flex;align-items:baseline;gap:8px;min-width:0;background:none;border:0;color:var(--c-tx);font:inherit;font-size:12.5px;text-align:left;cursor:pointer;padding:4px 0}
+.kprt:hover .kprn{color:var(--c-teal)}
+.kprd{color:var(--c-teal);font-weight:600;font-size:11.5px;flex-shrink:0;width:38px}
+.kprn{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kprt small{color:var(--c-mu);font-size:11px;white-space:nowrap;flex-shrink:0}
+.kpre{color:#4BCE97;font-size:12px}
+.kprx{background:none;border:0;color:var(--c-mu);cursor:pointer;font-size:13px;border-radius:6px;padding:2px}.kprx:hover{color:var(--c-red);background:rgba(248,113,104,.12)}
+.kpr.feito{opacity:.6}.kpr.rep{border-color:#5c4b14}
+.kprep{font-style:normal;font-size:10px;font-weight:700;color:#f4d27a;background:#3a2c14;border-radius:4px;padding:1px 5px;margin-left:4px}

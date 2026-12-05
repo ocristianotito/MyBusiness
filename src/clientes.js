@@ -156,6 +156,30 @@ function importarPosts(cid, txt) {
   persist(); return { novos, atual, tirados };
 }
 
+/* ----- pedidos do cliente: lista compacta por mês, editar, excluir um, vários ou os repetidos ----- */
+const semNomeCli = (t, nome) => { const a = String(t || ''), n = String(nome || '').trim(); return n && a.toLowerCase().startsWith(n.toLowerCase()) ? a.slice(n.length).replace(/^\s*[·\-–:]\s*/, '') : a; };
+const MESN = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
+// repetidos: mesmo título (sem acento/maiúsculas); fica o mais completo (mais notas) ou, empatando, o mais recente
+function cliRepetidos(cc) {
+  const g = new Map(); cc.forEach(([id, x]) => { const k = semAc(semNomeCli(x.title, '')); if (!g.has(k)) g.set(k, []); g.get(k).push([id, x]); });
+  const tirar = []; g.forEach((l) => { if (l.length < 2) return; l.sort((a, b) => String(b[1].notas || '').length - String(a[1].notas || '').length || (b[1].atualizado || 0) - (a[1].atualizado || 0)); l.slice(1).forEach(([id, x]) => { if (!isDone(x)) tirar.push(id); }); });
+  return tirar;
+}
+function secPedidos(c, cc) {
+  if (!cc.length) return '<div class="sect">Pedidos (0)</div><p class="note">Nenhum pedido ligado. Escolha este cliente na janela do pedido.</p>';
+  const sel = modal.selPed || (modal.selPed = new Set()), rep = cliRepetidos(cc), repSet = new Set(rep);
+  const ord = cc.slice().sort((a, b) => String(a[1].prazo || '9999').localeCompare(String(b[1].prazo || '9999')));
+  const grupos = new Map(); ord.forEach(([id, x]) => { const k = x.prazo ? x.prazo.slice(0, 7) : 'sem'; if (!grupos.has(k)) grupos.set(k, []); grupos.get(k).push([id, x]); });
+  const atual = cliIso(today()).slice(0, 7), aberto = modal.pedAbertos || (modal.pedAbertos = new Set([...grupos.keys()].filter((k) => k >= atual).slice(0, 1).concat(grupos.has(atual) ? [atual] : [])));
+  const linha = ([id, x]) => { const d = parseD(x.prazo), done = isDone(x);
+    return `<div class="kpr${done ? ' feito' : ''}${repSet.has(id) ? ' rep' : ''}"><input type="checkbox" data-cla="selped" data-id="${esc(id)}"${sel.has(id) ? ' checked' : ''} title="Selecionar">
+      <button type="button" class="kprt" data-cla="pedido" data-id="${esc(id)}" title="Abrir para editar"><span class="kprd">${d ? String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0') : '—'}</span><span class="kprn">${esc(semNomeCli(x.title, c.nome))}${repSet.has(id) ? ' <i class="kprep">repetido</i>' : ''}</span>${x.sub ? `<small>${esc(x.sub)}</small>` : ''}</button>
+      <span class="kpre">${done ? '✓' : ''}</span><button type="button" class="kprx" data-cla="delped" data-id="${esc(id)}" title="Excluir esta demanda">✕</button></div>`; };
+  return `<div class="sect kpsect">Pedidos (${cc.length})<span class="sp"></span>${rep.length ? `<button type="button" class="btn ghost sm" data-cla="delrep" title="Fica a versão mais completa de cada post">Remover ${rep.length} repetido(s)</button>` : ''}${sel.size ? `<button type="button" class="btn danger sm" data-cla="delsel">Excluir ${sel.size} selecionado(s)</button>` : ''}</div>
+  <div class="kpedl">${[...grupos.entries()].map(([k, l]) => { const ab = aberto.has(k), [y, m] = k.split('-');
+    return `<div class="kpg"><button type="button" class="kpgh" data-cla="pedmes" data-k="${k}"><span>${ab ? '▾' : '▸'}</span>${k === 'sem' ? 'Sem data' : MESN[+m - 1] + ' ' + y}<em>${l.length}</em></button>${ab ? l.map(linha).join('') : ''}</div>`; }).join('')}</div>`;
+}
+
 /* ----- janela do cliente ----- */
 function openCli(id) {
   const base = id ? clients.get(id) : null;
@@ -199,7 +223,7 @@ function renderCli() {
    <div class="kmadd"><input id="k-ln" placeholder="Nome (ex.: Calendário de dezembro)"><input id="k-lu" placeholder="Link (https://…)"><button type="button" class="btn ghost sm" data-cla="addlink">Adicionar</button></div></div>
   <div class="sect">Observações</div>
   <textarea id="k-notas" style="min-height:150px" placeholder="${ehFormatura(c) ? 'Preferências da turma, fotógrafo, cerimonial…' : 'Combinados, metas, acessos, datas de postagem…'}">${esc(c.notas)}</textarea>
-  ${modal.id ? `<div class="sect">Pedidos (${cc.length})</div>${cc.length ? cc.map(([id, x]) => `<button class="linkrow" data-cla="pedido" data-id="${esc(id)}"><span class="sdot" style="background:${corEtapa(colById(colOf(x)).c)}"></span>${esc(x.title)}<em>${esc(colById(colOf(x)).name)}</em></button>`).join('') : '<p class="note">Nenhum pedido ligado. Escolha este cliente na janela do pedido.</p>'}
+  ${modal.id ? secPedidos(c, cc) : ''}${modal.id ? `
   <div class="sect">Contratos (${kk.length})</div>${kk.map(([id, k]) => `<button class="linkrow" data-cla="ct" data-k="${esc(id)}"><span class="sdot" style="background:${CT_SIT[k.status || 'rascunho'].c}"></span>${esc(k.produto || 'Contrato')} · ${Extenso.brl((+k.qtd || 0) * (+k.unit || 0))}<em>${CT_SIT[k.status || 'rascunho'].n}</em></button>`).join('')}
   <button class="btn ghost sm" data-cla="novoct" data-id="${esc(modal.id)}" style="margin-top:6px">+ Novo contrato para este cliente</button>` : ''}
   </div></div>
@@ -236,6 +260,15 @@ function clientesModalClick(t, act) {
     persist(); render(); return toast('Cliente excluído. Os pedidos ficaram sem cliente.');
   }
   if (a === 'pedido') { const id = b.dataset.id; modal = null; renderModal(); return openCard(id); }
+  if (a === 'pedmes') { readCli(); const k = b.dataset.k, s2 = modal.pedAbertos || new Set(); if (s2.has(k)) s2.delete(k); else s2.add(k); modal.pedAbertos = s2; return renderCli(); }
+  if (a === 'selped') { readCli(); const s2 = modal.selPed || new Set(), id = b.dataset.id; if (b.checked) s2.add(id); else s2.delete(id); modal.selPed = s2; return renderCli(); }
+  if (a === 'delped') { readCli(); const id = b.dataset.id, x = cards.get(id); if (!x) return;
+    if (modal.confDel !== id) { modal.confDel = id; renderCli(); toast('Clique de novo no ✕ para excluir "' + semNomeCli(x.title, modal.c.nome) + '"'); return; }
+    modal.confDel = null; cards.delete(id); (modal.selPed || new Set()).delete(id); persist(); renderCli(); render(); return toast('Demanda excluída'); }
+  if (a === 'delsel') { readCli(); const ids = [...(modal.selPed || [])]; if (!ids.length) return; if (!confirm('Excluir ' + ids.length + ' demanda(s) selecionada(s)?')) return;
+    ids.forEach((id) => cards.delete(id)); modal.selPed = new Set(); persist(); renderCli(); render(); return toast(ids.length + ' demanda(s) excluída(s)'); }
+  if (a === 'delrep') { readCli(); const ids = cliRepetidos(cliCards(modal.id)); if (!ids.length) return; if (!confirm('Remover ' + ids.length + ' demanda(s) repetida(s)? Fica a versão mais completa de cada post.')) return;
+    ids.forEach((id) => cards.delete(id)); persist(); renderCli(); render(); return toast(ids.length + ' repetida(s) removida(s)'); }
   if (a === 'link') { const l = (modal.c.links || [])[+b.dataset.i]; if (l && l.u) window.api.abrirLink(l.u); return; }
   if (a === 'addlink') { readCli(); let u = ($('k-lu').value || '').trim(); const n = ($('k-ln').value || '').trim(); if (!u) return $('k-lu').focus(); if (!/^https?:\/\//i.test(u)) u = 'https://' + u; modal.c.links = (modal.c.links || []).concat([{ n: n || u, u }]); return renderCli(); }
   if (a === 'dellink') { readCli(); modal.c.links = (modal.c.links || []).filter((_, i) => i !== +b.dataset.i); return renderCli(); }
