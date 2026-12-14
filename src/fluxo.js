@@ -746,7 +746,8 @@
     const v = (x) => (+x || 0) ? BRL(+x) : null, p = [];
     if (v(T.lu)) p.push('Luxo ' + v(T.lu)); if (v(T.su)) p.push('Simplificado ' + v(T.su)); if (v(T.fu)) p.push('Foto ' + v(T.fu));
     if (+T.pe) p.push('Entrada ' + String(+T.pe).replace('.', ',') + '%');
-    if (+S.vu) p.push('Vegetal ' + BRL(+S.vu)); if (+S.ff) p.push('Foto família ' + BRL(+S.ff));
+    const vu = T && T.vu != null && T.vu !== '' ? +T.vu || 0 : +S.vu || 0, ff = T && T.ff != null && T.ff !== '' ? +T.ff || 0 : +S.ff || 0;
+    if (vu) p.push('Vegetal ' + BRL(vu)); if (ff) p.push('Foto família ' + BRL(ff));
     return p.length ? p.join(' · ') : 'nenhum valor preenchido';
   };
   document.addEventListener('click', (e) => {

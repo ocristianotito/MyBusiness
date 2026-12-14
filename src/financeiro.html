@@ -325,9 +325,10 @@ const prog=(p,color)=>`<div class="prog"><i style="width:${Math.min(100,Math.max
 
 /* Vegetal e Foto família: valor por unidade (global) × quantidade de cada formando.
    Esse valor é somado ao valor individual do formando. Começam vazios (0). */
-const VU=()=>+S.vu||0;
-const FF=()=>+S.ff||0;
-function extraVF(a){return Math.round(((+a.qv||0)*VU()+(+a.qf||0)*FF())*100)/100}
+/* Vegetal e Foto família por unidade: de cada turma (T.vu / T.ff); turma sem valor próprio usa o valor geral antigo (S.vu / S.ff) */
+const VU=T=>T&&T.vu!=null&&T.vu!==''?(+T.vu||0):(+S.vu||0);
+const FF=T=>T&&T.ff!=null&&T.ff!==''?(+T.ff||0):(+S.ff||0);
+function extraVF(a,T){return Math.round(((+a.qv||0)*VU(T)+(+a.qf||0)*FF(T))*100)/100}
 
 /* cálculo de cada formando e de cada turma
    valor individual = base (automático ou digitado) + Vegetal + Foto família */
@@ -335,7 +336,7 @@ function lcalc(T,a){
  const auto=(+a.luxo||0)*T.lu+(+a.simp||0)*T.su+(+a.foto||0)*T.fu;
  const ov=a.vf!=null;
  const base=ov?a.vf:auto;
- const ex=extraVF(a);
+ const ex=extraVF(a,T);
  const vf=Math.round((base+ex)*100)/100;
  const pago=+a.pago||0;
  const rest=vf-pago;
@@ -637,7 +638,7 @@ function lres(T){
  T.alunos.forEach(a=>{const c=lcalc(T,a),qv=+a.qv||0,qf=+a.qf||0;
   r.luxo+=+a.luxo||0;r.simp+=+a.simp||0;r.foto+=+a.foto||0;
   r.vegq+=qv;r.ffq+=qf;
-  r.veg+=VU()*qv;r.ff+=FF()*qf;
+  r.veg+=VU(T)*qv;r.ff+=FF(T)*qf;
   r.vf+=c.vf;r.ent+=c.ent;r.pago+=c.pago;
   if(c.sit==='ok')r.ok++;else if(c.sit==='x')r.x++;else if(c.sit==='w')r.w++});
  r.rest=r.vf-r.pago;r.p=dv(r.pago,r.vf);
@@ -666,8 +667,8 @@ function vL(){
  <div class="lhead"><div class="ltitle"><input data-lt="curso" value="${esc(T.curso)}" placeholder="Nome do curso" title="Clique para editar o nome do curso"><input data-lt="per" class="per" value="${esc(T.per)}" placeholder="2027.1" title="Período"></div><div class="sub">Lista: <input data-lt="lista" class="lsub" value="${esc(T.lista)}" placeholder="Nome da lista"> · todos os campos são editáveis e os totais se recalculam na hora</div></div>
  <div class="grid">${lk('lk-form','Formandos',r.n)}${lk('lk-total','Valor total',BRL(r.vf),'t')}${lk('lk-rec','Recebido',BRL(r.pago),'g')}${lk('lk-rest','A receber',BRL(r.rest),'o')}${lk('lk-pct','% recebido',PCT(r.p))}${lk('lk-sit','Situação',sitHtml(r))}${lk('lk-veg','Vegetal (total)',BRL(r.veg))}${lk('lk-ff','Foto família (total)',BRL(r.ff))}</div>
  <div class="panel lpanel${window.__lpFechado&&window.__lpFechado()?' lpf':''}"><div class="prog" style="margin:0 0 14px"><i id="lprog" style="width:${Math.min(100,Math.max(0,r.p*100))}%"></i></div>
- <button type="button" class="lptog" data-lptog><span class="lpar">▾</span><b>Valores unitários e entrada</b><small class="lpres">${window.__lpRes?window.__lpRes(T):''}</small></button><div class="lpbody"><div class="params"><label>Luxo unitário (R$)<input data-lp="lu" inputmode="decimal" value="${T.lu?fin(T.lu):''}"></label><label>Simplificado unitário (R$)<input data-lp="su" inputmode="decimal" value="${T.su?fin(T.su):''}"></label><label>Foto unitária (R$)<input data-lp="fu" inputmode="decimal" value="${T.fu?fin(T.fu):''}"></label><label>Entrada (%)<input data-lp="pe" inputmode="decimal" value="${T.pe?fin(T.pe)+'%':''}"></label><label>Vegetal por unidade (R$)<input data-gp="vu" inputmode="decimal" value="${S.vu?fin(S.vu):''}"></label><label>Foto família por unidade (R$)<input data-gp="ff" inputmode="decimal" value="${S.ff?fin(S.ff):''}"></label></div>
- <p class="note" style="margin-top:10px">Valor por formando = luxo × unitário + simplificado × unitário + foto × unitária + Vegetal (qtd. × valor por unidade) + Foto família (qtd. × valor por unidade). Se você digitar um valor direto na coluna "Valor por formando", ele fica em amarelo e substitui apenas a parte do cálculo de luxo, simplificado e foto; o Vegetal e a Foto família continuam sendo somados (use para descontos). Apague o campo para voltar ao automático. Os valores por unidade de Vegetal e Foto família valem para todas as turmas e começam vazios. A entrada em % aparece como sugestão no campo "Entrada".</p></div></div>
+ <button type="button" class="lptog" data-lptog><span class="lpar">▾</span><b>Valores unitários e entrada</b><small class="lpres">${window.__lpRes?window.__lpRes(T):''}</small></button><div class="lpbody"><div class="params"><label>Luxo unitário (R$)<input data-lp="lu" inputmode="decimal" value="${T.lu?fin(T.lu):''}"></label><label>Simplificado unitário (R$)<input data-lp="su" inputmode="decimal" value="${T.su?fin(T.su):''}"></label><label>Foto unitária (R$)<input data-lp="fu" inputmode="decimal" value="${T.fu?fin(T.fu):''}"></label><label>Entrada (%)<input data-lp="pe" inputmode="decimal" value="${T.pe?fin(T.pe)+'%':''}"></label><label>Vegetal por unidade (R$)<input data-lp="vu" inputmode="decimal" value="${VU(T)?fin(VU(T)):''}"></label><label>Foto família por unidade (R$)<input data-lp="ff" inputmode="decimal" value="${FF(T)?fin(FF(T)):''}"></label></div>
+ <p class="note" style="margin-top:10px">Valor por formando = luxo × unitário + simplificado × unitário + foto × unitária + Vegetal (qtd. × valor por unidade) + Foto família (qtd. × valor por unidade). Se você digitar um valor direto na coluna "Valor por formando", ele fica em amarelo e substitui apenas a parte do cálculo de luxo, simplificado e foto; o Vegetal e a Foto família continuam sendo somados (use para descontos). Apague o campo para voltar ao automático. Todos estes valores são desta turma: mudar aqui não altera as outras turmas. A entrada em % aparece como sugestão no campo "Entrada".</p></div></div>
  <div class="lw"><table class="lt">${head}${alfa(T.alunos).map(a=>lrow(T,a,rg,qt)).join('')}${foot}</table></div>
  ${T.alunos.length?'':'<p class="note" style="margin-top:12px">Nenhum formando ainda. Use "+ Adicionar formando".</p>'}`}
 
@@ -695,8 +696,8 @@ function lpatch(){
   const c=lcalc(T,a),qv=+a.qv||0,qf=+a.qf||0,g=k=>document.querySelector('[data-la="'+a.id+'|'+k+'"]');
   const re=document.querySelector('[data-lr="'+a.id+'"]');if(re)re.textContent=BRL(c.rest);
   const se=document.querySelector('[data-ls="'+a.id+'"]');if(se){se.innerHTML=badge(c.sit);const tr=se.closest('tr');if(tr){tr.classList.toggle('quit',c.sit==='ok');tr.classList.toggle('mais',c.sit==='x')}}
-  const ve=document.querySelector('[data-lv="'+a.id+'"]');if(ve)ve.textContent=BRL(VU()*qv);
-  const fe=document.querySelector('[data-lf="'+a.id+'"]');if(fe)fe.textContent=BRL(FF()*qf);
+  const ve=document.querySelector('[data-lv="'+a.id+'"]');if(ve)ve.textContent=BRL(VU(T)*qv);
+  const fe=document.querySelector('[data-lf="'+a.id+'"]');if(fe)fe.textContent=BRL(FF(T)*qf);
   const vi=g('vf');if(vi){vi.classList.toggle('ovr',c.ov);if(document.activeElement!==vi)vi.value=c.vf?fin(c.vf):''}
   const ei=g('ent');if(ei)ei.placeholder=fin(c.vf*T.pe/100)});
  set('lk-form',r.n);set('lk-total',BRL(r.vf));set('lk-rec',BRL(r.pago));set('lk-rest',BRL(r.rest));set('lk-pct',PCT(r.p));{const e=document.getElementById('lk-sit');if(e)e.innerHTML=sitHtml(r)}

@@ -16,7 +16,8 @@ Textos da interface e mensagens em português do Brasil.
   repetiam os mesmos números e ficam escondidas (`[6,3,1]` em `tools/build-financeiro.py`).
 - `src/financeiro.html`: Financeiro, gerado por `tools/build-financeiro.py` a partir de
   `tools/dashboard-de-convites.html` (fora do git, porque contém dados de clientes).
-  Se essa fonte não existir, edite `src/financeiro.html` direto.
+  Se essa fonte não existir, edite `src/financeiro.html` direto. **Desde dezembro de 2026 a fonte não está mais disponível:
+  edite `src/financeiro.html` direto** (o `build-financeiro.py` guarda o histórico das mudanças antigas, mas não roda sem a fonte).
 - `src/update.js`: contagem regressiva da atualização automática, usada nas duas páginas
 - `src/agenda-core.js`: regras da agenda (repetição, lembretes), usadas pela tela e pelo processo principal
 - `src/agenda.js`: calendário da Produção (Mês/Semana, compromissos, arrastar, próximos 14 dias)
