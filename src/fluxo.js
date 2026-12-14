@@ -91,7 +91,7 @@
         ${op ? (gl.length ? gl.map(linha).join('') : `<div class="vmempty">Nada aqui em ${ymNome(mes).split(' de ')[0].toLowerCase()}. <button class="linkb" data-vm="add" data-tipo="${tipo}" data-g="${gk}">Adicionar</button></div>`) : ''}</div>`; }).join('')}</div>`;
     };
     return `<div class="vm">
-    <div class="vmtop"><button class="btn ghost sm" data-vm="mes" data-d="-1" title="Mês anterior">◂</button><button class="btn ghost sm" data-vm="mes" data-d="1" title="Próximo mês">▸</button><h2>${ymNome(mes)}</h2><span class="note">Fechamento do mês</span>${mes !== ymNow() ? '<button class="btn ghost sm" data-vm="hoje">Mês atual</button>' : ''}<span class="sp" style="flex:1"></span><button class="btn sm vozbtn" data-voz title="Lançar um pagamento falando ou escrevendo (Win+H liga o ditado do Windows)">🎤 Lançar pagamento</button></div>
+    <div class="vmtop"><button class="btn ghost sm" data-vm="mes" data-d="-1" title="Mês anterior">◂</button><button class="btn ghost sm" data-vm="mes" data-d="1" title="Próximo mês">▸</button><h2>${ymNome(mes)}</h2><span class="note">Fechamento do mês</span>${mes !== ymNow() ? '<button class="btn ghost sm" data-vm="hoje">Mês atual</button>' : ''}<span class="sp" style="flex:1"></span><button class="btn ghost sm" data-vmrel title="Relatório deste mês em PDF">📄 Relatório</button><button class="btn sm vozbtn" data-voz title="Lançar um pagamento falando ou escrevendo (Win+H liga o ditado do Windows)">🎤 Lançar pagamento</button></div>
     <div class="vmcards">
      <div class="vmc lucro"><div class="vmcl"><span class="vmci">↗</span>Lucro do mês</div><b class="${lucro >= 0 ? 'g' : 'r'}">${BRL(lucro)}</b>
       ${meta ? `<div class="vmmeta"><span>${r.ePago >= meta ? 'meta do mês batida' : 'faltam <b>' + BRL(meta - r.ePago) + '</b> pra meta'}</span><span>${Math.round(pm * 100)}%</span></div><div class="vmbar"><i style="width:${Math.min(100, pm * 100)}%"></i></div>` : '<div class="vmmeta"><button class="linkb" data-vm="meta">Definir a meta do mês</button></div>'}</div>
@@ -249,7 +249,7 @@
     <div class="vmtop"><button class="btn ghost sm" data-es="mes" data-d="-1" title="Anterior">◂</button><button class="btn ghost sm" data-es="mes" data-d="1" title="Próximo">▸</button><h2>${per}</h2>
       <div class="esseg"><button class="${esModo === 'mes' ? 'on' : ''}" data-es="modo" data-v="mes">Mês</button><button class="${esModo === 'ano' ? 'on' : ''}" data-es="modo" data-v="ano">Ano</button></div>
       ${mes !== ymNow() ? '<button class="btn ghost sm" data-es="hoje">Hoje</button>' : ''}<span class="sp" style="flex:1"></span>
-      <button class="btn ghost sm" data-es="add" data-tipo="e">+ Entrada</button><button class="btn sm" data-es="add" data-tipo="s">+ Saída</button></div>
+      <button class="btn ghost sm" data-es="rel" title="Relatório deste período em PDF">📄 Relatório</button><button class="btn ghost sm" data-es="add" data-tipo="e">+ Entrada</button><button class="btn sm" data-es="add" data-tipo="s">+ Saída</button></div>
     <div class="vmcards es4">
       <div class="vmc"><div class="vmcl"><span class="vmpi e">↘</span>Entradas recebidas</div><b class="g">${BRL(eP)}</b><div class="note">${eA ? 'a receber: ' + BRL(eA) : 'nada a receber'}</div></div>
       <div class="vmc"><div class="vmcl"><span class="vmpi s">↗</span>Saídas pagas</div><b class="r">${BRL(sP)}</b><div class="note">${sA ? 'a pagar: ' + BRL(sA) : 'nada a pagar'}</div></div>
@@ -278,6 +278,7 @@
     if (a === 'mes') { mes = ymAdd(mes, esModo === 'ano' ? 12 * +b.dataset.d : +b.dataset.d); return render(); }
     if (a === 'hoje') { mes = ymNow(); return render(); }
     if (a === 'modo') { esModo = b.dataset.v; esGuardar(); return render(); }
+    if (a === 'rel') return relatorioFin(esModo, b);
     if (a === 'add') { if (esModo === 'ano' && mes.slice(0, 4) !== ymNow().slice(0, 4)) mes = mes.slice(0, 4) + '-01'; else if (esModo === 'ano') mes = ymNow(); return editar(b.dataset.tipo); }
     if (b.dataset.m) mes = b.dataset.m;   // edição/pago valem para o mês do lançamento
     if (a === 'edit') return editar(null, b.dataset.src, b.dataset.id);
@@ -292,6 +293,60 @@
     if (t.id === 'es-tipo') { esTipo = t.value; esGuardar(); render(); } else if (t.id === 'es-cat') { esCat = t.value; render(); } else if (t.id === 'es-ref') { esRef = t.value; if (esRef) { esModo = 'ano'; } render(); } });
   document.addEventListener('input', (e) => { const t = e.target; if (t.id !== 'es-q' || !t.closest('.es')) return;
     esBusca = t.value; const p = t.selectionStart; render(); const i = document.getElementById('es-q'); if (i) { i.focus(); i.setSelectionRange(p, p); } });
+  /* ===== relatório do Financeiro em PDF (mês ou ano): resumo, categorias, turmas e lançamentos ===== */
+  async function relatorioFin(modo, btn) {
+    const ano = mes.slice(0, 4), ms = modo === 'ano' ? Array.from({ length: 12 }, (_, i) => ano + '-' + String(i + 1).padStart(2, '0')) : [mes];
+    const l = []; ms.forEach((m) => itens(m).forEach((x) => l.push(Object.assign({ m }, x))));
+    l.sort((a, b) => (a.m < b.m ? -1 : a.m > b.m ? 1 : 0) || (a.dia || 99) - (b.dia || 99));
+    const per = modo === 'ano' ? 'Ano de ' + ano : ymNome(mes), hoje = new Date().toLocaleDateString('pt-BR');
+    const somaF = (f) => l.filter(f).reduce((t, x) => t + (+x.valor || 0), 0);
+    const eP = somaF((x) => x.tipo === 'e' && x.pago), sP = somaF((x) => x.tipo === 's' && x.pago), eA = somaF((x) => x.tipo === 'e' && !x.pago), sA = somaF((x) => x.tipo === 's' && !x.pago);
+    const porCat = (tipo) => { const g = {}; l.filter((x) => x.tipo === tipo).forEach((x) => { const k = catDe(x); g[k] = (g[k] || 0) + (+x.valor || 0); }); const tot = Object.values(g).reduce((a, b) => a + b, 0);
+      return Object.entries(g).sort((a, b) => b[1] - a[1]).map(([k, v]) => `<tr><td>${esc(k)}</td><td class="n">${BRL(v)}</td><td class="n">${tot ? (v / tot * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + '%' : '—'}</td></tr>`).join('') || '<tr><td colspan="3" class="mu">Nada no período.</td></tr>'; };
+    // turmas (situação de hoje, não só do período)
+    const lt = (S.turmas || []).map((t) => ({ n: nomeT(t), o: 'Direta', f: +t.total || 0, r: +t.rec || 0, c: +t.custo || 0 }))
+      .concat((S.parc || []).map((p) => ({ n: p.nome || 'Turma de parceiro', o: String(p.parceiro || 'Parceiro').trim(), f: +p.total || 0, r: +p.rec || 0, c: +p.custo || 0 })))
+      .filter((x) => x.f || x.r || x.c).sort((a, b) => (b.f - b.r) - (a.f - a.r));
+    const tF = lt.reduce((t, x) => t + x.f, 0), tR = lt.reduce((t, x) => t + x.r, 0), tC = lt.reduce((t, x) => t + x.c, 0);
+    const pct = (a, b) => b ? (a / b * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + '%' : '—';
+    const dt = (x) => (x.dia ? String(x.dia).padStart(2, '0') : '—') + '/' + x.m.slice(5);
+    const html = `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Relatório financeiro</title><style>
+      @page{size:A4;margin:12mm 12mm}*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+      body{font:10.5px/1.4 "Segoe UI",Helvetica,Arial,sans-serif;color:#1c2b33;margin:0;font-feature-settings:"calt" 0}
+      ${CAB_CSS}
+      .top{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:3px solid #2DB5AE;padding-bottom:8px;margin-bottom:12px}
+      .top b{font-size:17px}.top span{color:#6b7f88;text-align:right}
+      .res{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-bottom:12px}.res div{border:1px solid #dbe5e7;border-radius:8px;padding:8px 10px}
+      .res small{display:block;color:#6b7f88;font-size:9px;text-transform:uppercase;letter-spacing:.7px}.res b{font-size:14px}
+      .g{color:#0f8a5f}.r{color:#c2410c}.o{color:#b45309}
+      .sec{font-size:10px;text-transform:uppercase;letter-spacing:1px;color:#147a74;font-weight:700;margin:14px 0 5px}
+      .dois{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+      table{width:100%;border-collapse:collapse}thead{display:table-header-group}tr{page-break-inside:avoid}
+      th{background:#eef4f5;color:#40565f;font-size:9px;text-transform:uppercase;letter-spacing:.5px;text-align:left;padding:5px 6px;border-bottom:2px solid #c9d8db}
+      td{padding:4px 6px;border-bottom:1px solid #e3eaec}.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}.mu{color:#8a9aa2}
+      tfoot td{font-weight:700;background:#eef4f5;border-top:2px solid #c9d8db}
+      tr.pend td{color:#6b7f88}.rod{margin-top:12px;color:#8a9aa2;font-size:9px;display:flex;justify-content:space-between}
+    </style></head><body>
+      ${cabHtml()}
+      <div class="top"><div><b>Relatório financeiro</b><br><span style="color:#6b7f88">${esc(per)}</span></div><span>emitido em ${hoje}</span></div>
+      <div class="res"><div><small>Entradas recebidas</small><b class="g">${BRL(eP)}</b></div><div><small>Saídas pagas</small><b class="r">${BRL(sP)}</b></div><div><small>Saldo do período</small><b class="${eP - sP >= 0 ? 'g' : 'r'}">${BRL(eP - sP)}</b></div><div><small>A receber</small><b class="o">${BRL(eA)}</b></div><div><small>A pagar</small><b class="o">${BRL(sA)}</b></div></div>
+      <div class="dois"><div><div class="sec">Saídas por categoria</div><table><thead><tr><th>Categoria</th><th class="n">Valor</th><th class="n">%</th></tr></thead><tbody>${porCat('s')}</tbody></table></div>
+      <div><div class="sec">Entradas por categoria</div><table><thead><tr><th>Categoria</th><th class="n">Valor</th><th class="n">%</th></tr></thead><tbody>${porCat('e')}</tbody></table></div></div>
+      <div class="sec">Situação das turmas e parceiros (hoje)</div>
+      <table><thead><tr><th>Turma</th><th>Origem</th><th class="n">Fechado</th><th class="n">Recebido</th><th class="n">A receber</th><th class="n">Custo</th><th class="n">Lucro previsto</th><th class="n">Margem</th></tr></thead>
+      <tbody>${lt.map((x) => `<tr><td>${esc(x.n)}</td><td>${esc(x.o)}</td><td class="n">${BRL(x.f)}</td><td class="n">${BRL(x.r)}</td><td class="n">${BRL(Math.max(0, x.f - x.r))}</td><td class="n">${x.c ? BRL(x.c) : '—'}</td><td class="n">${x.c ? BRL(x.f - x.c) : '—'}</td><td class="n">${x.c ? pct(x.f - x.c, x.f) : '—'}</td></tr>`).join('') || '<tr><td colspan="8" class="mu">Nenhuma turma.</td></tr>'}</tbody>
+      ${lt.length ? `<tfoot><tr><td colspan="2">Total</td><td class="n">${BRL(tF)}</td><td class="n">${BRL(tR)}</td><td class="n">${BRL(Math.max(0, tF - tR))}</td><td class="n">${BRL(tC)}</td><td class="n">${BRL(tF - tC)}</td><td class="n">${pct(tF - tC, tF)}</td></tr></tfoot>` : ''}</table>
+      <div class="sec">Lançamentos do período (${l.length})</div>
+      <table><thead><tr><th>Data</th><th>Tipo</th><th>Descrição</th><th>Para quem / de quem</th><th>Categoria</th><th class="n">Valor</th><th>Situação</th></tr></thead>
+      <tbody>${l.map((x) => `<tr class="${x.pago ? '' : 'pend'}"><td>${dt(x)}</td><td>${x.tipo === 'e' ? 'Entrada' : 'Saída'}</td><td>${esc(x.desc)}${x.ref && nomeRef(x.ref) ? ` <span class="mu">· ${esc(nomeRef(x.ref))}</span>` : ''}</td><td>${esc(paraDe(x)) || '<span class="mu">—</span>'}</td><td>${esc(catDe(x))}</td><td class="n ${x.tipo === 'e' ? 'g' : 'r'}">${x.valor == null ? '—' : (x.tipo === 's' ? '− ' : '+ ') + BRL(x.valor)}</td><td>${x.pago ? (x.tipo === 'e' ? 'Recebido' : 'Pago') : (x.tipo === 'e' ? 'A receber' : 'A pagar')}</td></tr>`).join('') || '<tr><td colspan="7" class="mu">Nenhum lançamento no período.</td></tr>'}</tbody></table>
+      <div class="rod"><span>Cristiano Convites</span><span>Relatório financeiro · ${esc(per)} · ${hoje}</span></div>
+    </body></html>`;
+    const arq = 'Relatório financeiro ' + per.replace(/[\\/:*?"<>|]+/g, '-') + '.pdf';
+    const txt = btn ? btn.textContent : ''; if (btn) { btn.disabled = true; btn.textContent = 'Gerando…'; }
+    try { const r = await window.api.gerarPdf(html, arq, 'Salvar relatório financeiro em PDF'); if (r && !r.ok && !r.canceled) alert(r.error || 'Não foi possível gerar o relatório.'); }
+    finally { if (btn) { btn.disabled = false; btn.textContent = txt; } }
+  }
+  document.addEventListener('click', (e) => { const b = e.target.closest('[data-vmrel]'); if (b) { e.stopPropagation(); relatorioFin('mes', b); } }, true);
   window.__vmAdd = (tipo) => { S.tab = 6; render(); editar(tipo || 's'); };
   document.addEventListener('click', (e) => {
     const b = e.target.closest('[data-vm]'); if (!b || !b.closest('.vm')) return;
