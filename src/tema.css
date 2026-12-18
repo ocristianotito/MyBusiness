@@ -544,3 +544,11 @@ body.fin .sitens{background:transparent;border:0;padding:0}
 .kpr.feito{opacity:.6}.kpr.rep{border-color:#5c4b14}
 .kprep{font-style:normal;font-size:10px;font-weight:700;color:#f4d27a;background:#3a2c14;border-radius:4px;padding:1px 5px;margin-left:4px}
 .ksub{display:flex;gap:8px;align-items:flex-start;font-size:12px;color:var(--c-mu);margin-top:6px;line-height:1.4}.ksub input{margin:2px 0 0;width:auto;flex-shrink:0}.ksub b{color:var(--c-tx)}
+/* relatório da turma: com valores ou só quantidades, e colunas escolhidas */
+body.fin .relmodo{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}
+body.fin .relmodo label{display:flex;gap:8px;align-items:flex-start;border:1px solid var(--c-bd);border-radius:var(--r-ctl);padding:10px 12px;cursor:pointer;background:var(--c-sunk)}
+body.fin .relmodo label:has(input:checked){border-color:var(--c-teal)}
+body.fin .relmodo input{margin:3px 0 0;width:auto}body.fin .relmodo span{display:flex;flex-direction:column;gap:2px}body.fin .relmodo small{color:var(--c-mu);font-size:11.5px}
+body.fin .relcols{margin:0 0 10px}body.fin .relcols>div{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:6px}
+body.fin .relcols label{display:flex;align-items:center;gap:6px;font-size:13px}body.fin .relcols input{width:auto;margin:0}
+body.fin .relcols small{color:var(--c-mu)}body.fin .relcols label.vazia{opacity:.55}

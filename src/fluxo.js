@@ -696,7 +696,11 @@
     ['#EA580C', '#9a3412', '#fdeee4', '#f8cfb3'], ['#64748B', '#334155', '#eef1f5', '#cfd6e0']];
   const tomDe = (mid) => { const i = Math.max(0, ((S.orc && S.orc.models) || []).findIndex((x) => x.id === mid)); const t = TONS[i % TONS.length]; return `--c:${t[0]};--cd:${t[1]};--cl:${t[2]};--cb:${t[3]}`; };
 
-  async function relatorioTurma(btn, comObs) {
+  // opt: { obs: observações dos valores, valores: false = só quantidades, cols: colunas de quantidade escolhidas }
+  const COLS_REL = [['luxo', 'Luxo'], ['simp', 'Simples'], ['foto', 'Foto'], ['qv', 'Vegetal'], ['qf', 'Foto família']];
+  async function relatorioTurma(btn, opt) {
+    opt = typeof opt === 'object' && opt ? opt : { obs: !!opt, valores: true };
+    const comObs = opt.valores !== false && opt.obs, soQtd = opt.valores === false;
     const T = typeof turmaLista === 'function' ? turmaLista() : null; if (!T) return;
     const CMN = { vf: 'Valor', ent: 'Entrada', pago: 'Pago' };
     const obs = (a) => comObs && a.cm ? ['vf', 'ent', 'pago'].filter((f) => String(a.cm[f] || '').trim()).map((f) => `<span><b>${CMN[f]}:</b> ${String(a.cm[f]).trim().split(/\n+/).map((t) => esc(t).replace(/(^|[^\d/])(\d{1,2}\/\d{1,2}(?:\/\d{2,4})?)(?![\d/])/g, '$1<b class="dt">$2</b>')).join(' · ')}</span>`).join('') : '';   // datas em negrito
@@ -707,11 +711,14 @@
     linhas.forEach(({ c }) => { tv += c.vf; tp += c.pago; if (c.rest > 0.005) tf += c.rest; if (c.sit === 'ok') nOk++; else if (c.sit === 'w') nW++; else if (c.sit === 'x') nX++; });
     const q = (n) => (+n || 0) ? String(+n) : '';
     // colunas de quantidade (luxo, simples, foto, vegetal, foto família) entram no relatório se algum formando tiver quantidade, mesmo com as colunas ocultas na tela
-    const cols = [['luxo', 'Luxo'], ['simp', 'Simples'], ['foto', 'Foto'], ['qv', 'Vegetal'], ['qf', 'Foto família']].filter(([k]) => linhas.some(({ a }) => +a[k] > 0));
-    const nc = 6 + cols.length;
+    // colunas escolhidas na janela (sem escolha: as que algum formando tem)
+    const cols = COLS_REL.filter(([k]) => (opt.cols ? opt.cols.includes(k) : linhas.some(({ a }) => +a[k] > 0)));
+    const somaQ = (k) => linhas.reduce((t, { a }) => t + (+a[k] || 0), 0);
+    const nc = (soQtd ? 2 : 6) + cols.length;
     const nome = (String(T.curso || '') + ' ' + String(T.per || '')).trim() || 'Turma';
     const hoje = new Date().toLocaleDateString('pt-BR');
-    const tr = linhas.map(({ a, c }, i) => `<tr class="${c.sit}"><td class="i">${i + 1}</td><td class="nm">${esc(a.nome)}</td>${cols.map(([k]) => `<td class="c">${q(a[k])}</td>`).join('')}
+    const tr = soQtd ? linhas.map(({ a }, i) => `<tr><td class="i">${i + 1}</td><td class="nm">${esc(a.nome)}</td>${cols.map(([k]) => `<td class="c">${q(a[k])}</td>`).join('')}</tr>`).join('')
+      : linhas.map(({ a, c }, i) => `<tr class="${c.sit}"><td class="i">${i + 1}</td><td class="nm">${esc(a.nome)}</td>${cols.map(([k]) => `<td class="c">${q(a[k])}</td>`).join('')}
       <td class="n">${BRL(c.vf)}</td><td class="n">${BRL(c.pago)}</td><td class="n">${c.rest > 0.005 ? BRL(c.rest) : c.rest < -0.005 ? '+ ' + BRL(-c.rest) : '—'}</td><td><span class="st ${c.sit}">${SITN[c.sit] || '—'}</span></td></tr>${obs(a) ? `<tr class="ob ${c.sit}"><td></td><td colspan="${nc - 1}"><div class="obs">${obs(a)}</div></td></tr>` : ''}`).join('');
     const html = `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>${esc(nome)}</title><style>
       @page{size:A4;margin:14mm 12mm}
@@ -737,16 +744,17 @@
       .rod{margin-top:14px;color:#8a9aa2;font-size:9.5px;display:flex;justify-content:space-between}
       ${CAB_CSS}.cab+.top .marca small{font-size:12px;letter-spacing:2px}
     </style></head><body>
-      ${cabHtml()}<div class="top"><div class="marca">${S.pdfCab ? '<small>Relatório da turma</small>' : 'Cristiano Convites<small>Relatório da turma</small>'}</div><div class="tt"><b>${esc(nome)}</b><span>${T.lista ? esc(T.lista) + ' · ' : ''}emitido em ${hoje}</span></div></div>
-      <div class="res"><div><small>Formandos</small><b>${linhas.length}</b></div><div><small>Valor total</small><b>${BRL(tv)}</b></div><div><small>Recebido</small><b class="g">${BRL(tp)}</b></div><div><small>Falta receber</small><b class="o">${BRL(tf)}</b></div></div>
+      ${cabHtml()}<div class="top"><div class="marca">${S.pdfCab ? `<small>${soQtd ? 'Quantidades da turma' : 'Relatório da turma'}</small>` : `Cristiano Convites<small>${soQtd ? 'Quantidades da turma' : 'Relatório da turma'}</small>`}</div><div class="tt"><b>${esc(nome)}</b><span>${T.lista ? esc(T.lista) + ' · ' : ''}emitido em ${hoje}</span></div></div>
+      ${soQtd ? `<div class="res" style="grid-template-columns:repeat(${Math.min(6, cols.length + 1)},1fr)"><div><small>Formandos</small><b>${linhas.length}</b></div>${cols.map(([k, t]) => `<div><small>${t}</small><b>${somaQ(k)}</b></div>`).join('')}</div>`
+      : `<div class="res"><div><small>Formandos</small><b>${linhas.length}</b></div><div><small>Valor total</small><b>${BRL(tv)}</b></div><div><small>Recebido</small><b class="g">${BRL(tp)}</b></div><div><small>Falta receber</small><b class="o">${BRL(tf)}</b></div></div>
       <div class="res" style="grid-template-columns:repeat(3,1fr)"><div><small>Quitados</small><b class="g">${nOk}</b></div><div><small>Pendentes</small><b class="o">${nW}</b></div><div><small>Pagaram a mais</small><b class="bl">${nX}</b></div></div>
-      <div class="aviso"><i>ⓘ</i><span><b>Fez algum pagamento que ainda não aparece aqui?</b> É só nos enviar o comprovante que fazemos a atualização.</span></div>
-      <table><thead><tr><th>#</th><th>Formando</th>${cols.map(([, t]) => `<th class="c">${t}</th>`).join('')}<th class="n">Valor</th><th class="n">Pago</th><th class="n">Falta</th><th>Situação</th></tr></thead>
+      <div class="aviso"><i>ⓘ</i><span><b>Fez algum pagamento que ainda não aparece aqui?</b> É só nos enviar o comprovante que fazemos a atualização.</span></div>`}
+      <table><thead><tr><th>#</th><th>Formando</th>${cols.map(([, t]) => `<th class="c">${t}</th>`).join('')}${soQtd ? '' : '<th class="n">Valor</th><th class="n">Pago</th><th class="n">Falta</th><th>Situação</th>'}</tr></thead>
       <tbody>${tr || `<tr><td colspan="${nc}">Nenhum formando na lista.</td></tr>`}</tbody>
-      <tfoot><tr><td></td><td>Total</td>${cols.map(() => '<td></td>').join('')}<td class="n">${BRL(tv)}</td><td class="n">${BRL(tp)}</td><td class="n">${BRL(tf)}</td><td></td></tr></tfoot></table>
+      <tfoot><tr><td></td><td>Total</td>${cols.map(([k]) => `<td class="c">${somaQ(k) || ''}</td>`).join('')}${soQtd ? '' : `<td class="n">${BRL(tv)}</td><td class="n">${BRL(tp)}</td><td class="n">${BRL(tf)}</td><td></td>`}</tr></tfoot></table>
       <div class="rod"><span>Cristiano Convites</span><span>${esc(nome)} · ${hoje}</span></div>
     </body></html>`;
-    const arq = 'Relatório ' + nome.replace(/[\\/:*?"<>|]+/g, '-') + ' ' + hoje.replace(/\//g, '-') + '.pdf';
+    const arq = (soQtd ? 'Quantidades ' : 'Relatório ') + nome.replace(/[\\/:*?"<>|]+/g, '-') + ' ' + hoje.replace(/\//g, '-') + '.pdf';
     const txt = btn.textContent; btn.disabled = true; btn.textContent = 'Gerando…';
     try {
       const r = await window.api.gerarPdf(html, arq, 'Salvar relatório da turma em PDF');
@@ -757,15 +765,24 @@
   document.addEventListener('click', (e) => {
     const b = e.target.closest('[data-relpdf]'); if (!b) return;
     const T = typeof turmaLista === 'function' ? turmaLista() : null, n = T ? (T.alunos || []).filter((a) => a.cm && ['vf', 'ent', 'pago'].some((f) => String(a.cm[f] || '').trim())).length : 0;
-    let lembra = false; try { lembra = localStorage.getItem('cc.relObs') === '1'; } catch (er) {}
-    dialog(`<h2>Gerar relatório da turma</h2><div class="sub">PDF para enviar à comissão: formandos, valores, pagamentos e situação.</div>
-      <label class="relop"><input type="checkbox" id="rel-obs"${lembra ? ' checked' : ''}> Mostrar as observações dos valores <small>(${n ? n + ' formando(s) com observação, ex.: "11/11 - 393,75"' : 'nenhuma observação nesta turma'})</small></label>
+    let lembra = false, ult = {}; try { lembra = localStorage.getItem('cc.relObs') === '1'; ult = JSON.parse(localStorage.getItem('cc.relOpt') || '{}') || {}; } catch (er) {}
+    const al = T ? (T.alunos || []) : [], tot = (k) => al.reduce((t, a) => t + (+a[k] || 0), 0);
+    const soQ = ult.valores === false;
+    dialog(`<h2>Gerar relatório da turma</h2><div class="sub">PDF para enviar à comissão ou para a produção.</div>
+      <div class="relmodo"><label><input type="radio" name="rel-modo" value="v"${soQ ? '' : ' checked'}> <span><b>Com valores e pagamentos</b><small>valor, pago, falta e situação de cada formando</small></span></label>
+       <label><input type="radio" name="rel-modo" value="q"${soQ ? ' checked' : ''}> <span><b>Só quantidades</b><small>sem nenhum valor em R$: formandos e quantidades</small></span></label></div>
+      <div class="relcols"><b>Colunas no relatório</b><div>${COLS_REL.map(([k, t]) => { const n2 = tot(k), marc = ult.cols ? ult.cols.includes(k) && n2 > 0 : n2 > 0; return `<label class="${n2 ? '' : 'vazia'}"><input type="checkbox" data-relcol="${k}"${marc ? ' checked' : ''}> ${t} <small>${n2 || 'nenhum'}</small></label>`; }).join('')}</div></div>
+      <label class="relop" id="rel-obs-l"${soQ ? ' style="display:none"' : ''}><input type="checkbox" id="rel-obs"${lembra ? ' checked' : ''}> Mostrar as observações dos valores <small>(${n ? n + ' formando(s) com observação, ex.: "11/11 - 393,75"' : 'nenhuma observação nesta turma'})</small></label>
       ${cabCampo()}
       <div class="acts"><button class="btn ghost" data-x>Cancelar</button><button class="btn" data-ok>Gerar PDF</button></div>`, (ev) => {
       if (!ev.target.closest('[data-ok]')) return;
-      const com = document.getElementById('rel-obs').checked; try { localStorage.setItem('cc.relObs', com ? '1' : '0'); } catch (er) {}
-      if (ov) { ov.remove(); ov = null; } relatorioTurma(b, com);
+      const com = document.getElementById('rel-obs').checked, valores = (ov.querySelector('[name="rel-modo"]:checked') || {}).value !== 'q';
+      const cols = [...ov.querySelectorAll('[data-relcol]')].filter((c) => c.checked).map((c) => c.dataset.relcol);
+      if (!valores && !cols.length) { alert('Marque pelo menos uma coluna de quantidade.'); return; }
+      try { localStorage.setItem('cc.relObs', com ? '1' : '0'); localStorage.setItem('cc.relOpt', JSON.stringify({ valores, cols })); } catch (er) {}
+      if (ov) { ov.remove(); ov = null; } relatorioTurma(b, { obs: com, valores, cols });
     });
+    if (ov) ov.addEventListener('change', (e) => { if (e.target.name === 'rel-modo') { const l = ov.querySelector('#rel-obs-l'); if (l) l.style.display = e.target.value === 'q' ? 'none' : ''; } });
     const ok = ov && ov.querySelector('[data-ok]'); if (ok) ok.focus();
   });
 
