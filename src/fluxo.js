@@ -572,6 +572,60 @@
     if (foto) foto = tirar();
   };
 
+  /* ===== colar lista de formandos com quantidades ("Ana 10 luxos e 10 simples") na turma aberta =====
+     Entende luxo, simples/simplificado, foto, vegetal e foto família; nome numa linha e quantidades na de baixo também.
+     Mostra a prévia: quem já está na turma só tem as quantidades atualizadas, quem não está é acrescentado. */
+  const QCAMPOS = [['luxo', 'Luxo'], ['simp', 'Simples'], ['foto', 'Foto'], ['qv', 'Vegetal'], ['qf', 'Foto família']];
+  function lerListaQtd(txt) {
+    const sa = (x) => String(x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    let ls = String(txt || '').split(/\r?\n/).map((l) => l.replace(/^\s*[-•*\d]+[.)]\s+/, '').trim()).filter(Boolean);
+    // nome sozinho numa linha e as quantidades na seguinte: junta as duas
+    const junt = []; ls.forEach((l) => { if (junt.length && /^\d/.test(l) && !/\d/.test(junt[junt.length - 1])) junt[junt.length - 1] += ' ' + l; else junt.push(l); });
+    return junt.map((l) => {
+      const m = l.match(/\d/); const nome = (m ? l.slice(0, m.index) : l).replace(/[\s,;:–-]+$/, '').trim(); const resto = m ? sa(l.slice(m.index)) : '';
+      const q = { luxo: 0, simp: 0, foto: 0, qv: 0, qf: 0 }; let achou = false; const soltos = [];
+      const re = /(\d+)\s*(?:de\s+)?(fotos?\s*(?:de\s*)?familia|familia|vegeta(?:l|is)|luxos?|simples|simplificados?|simp|fotos?)?/g; let x;
+      while ((x = re.exec(resto))) { const n = +x[1], k = x[2] || ''; if (!k) { soltos.push(n); continue; } achou = true;
+        if (/familia/.test(k)) q.qf += n; else if (/vegeta/.test(k)) q.qv += n; else if (/^lux/.test(k)) q.luxo += n; else if (/^simp/.test(k)) q.simp += n; else if (/^foto/.test(k)) q.foto += n; }
+      if (!achou && soltos.length) { q.luxo = soltos[0] || 0; q.simp = soltos[1] || 0; }   // "Ana 10 e 10": luxo e simples
+      return { nome, q };
+    }).filter((r) => r.nome);
+  }
+  function achaAluno(T, nome) {
+    const sa = (x) => String(x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim(), n = sa(nome);
+    const al = T.alunos || [], ex = al.filter((a) => sa(a.nome) === n); if (ex.length === 1) return ex[0];
+    const com = al.filter((a) => sa(a.nome).startsWith(n + ' ')); return com.length === 1 ? com[0] : null;
+  }
+  function janelaColarLista() {
+    const T = typeof turmaLista === 'function' ? turmaLista() : null; if (!T) return;
+    dialog(`<h2>📋 Colar lista de formandos</h2><div class="sub">${esc(nomeT(T))}${T.lista ? ' · ' + esc(T.lista) : ''}. Um formando por linha, com as quantidades: <i>Ana 10 luxos e 10 simples</i>. Também entende foto, vegetal e foto família.</div>
+      <textarea id="cl-t" rows="8" placeholder="Alba 10 luxos e 10 simples&#10;Daniel Lamartine&#10;10 luxos 0 simples&#10;Enzo 4 luxos 0 simples"></textarea>
+      <label class="relop" style="margin-top:8px"><input type="checkbox" id="cl-soma"> Somar às quantidades que já estão na lista <small>(desmarcado: substitui)</small></label>
+      <div id="cl-prev"></div>
+      <div class="acts"><button class="btn ghost" data-x>Cancelar</button><button class="btn" data-cl="ok" disabled>Aplicar na turma</button></div>`, (e) => {
+      if (!e.target.closest('[data-cl="ok"]')) return;
+      const linhas = lerListaQtd(ov.querySelector('#cl-t').value), soma = ov.querySelector('#cl-soma').checked; if (!linhas.length) return;
+      let novos = 0, atual = 0;
+      linhas.forEach((r, i) => { let a = achaAluno(T, r.nome);
+        if (!a) { a = { id: Date.now() + i, nome: r.nome, rg: '', cpf: '', tel: '', luxo: 0, simp: 0, foto: 0, veg: 0, qv: 0, qf: 0, vf: null, ent: 0, pago: 0, forma: '' }; T.alunos.push(a); novos++; } else atual++;
+        QCAMPOS.forEach(([k]) => { if (soma) a[k] = (+a[k] || 0) + r.q[k]; else if (r.q[k] || k === 'luxo' || k === 'simp') a[k] = r.q[k]; }); });
+      if (typeof syncT === 'function') syncT(T);
+      if (ov) { ov.remove(); ov = null; } save(); render();
+      alert(novos + ' formando(s) acrescentado(s) e ' + atual + ' atualizado(s) na turma ' + nomeT(T) + '.');
+    });
+    const t = ov && ov.querySelector('#cl-t'); if (!t) return; setTimeout(() => t.focus(), 40);
+    const prev = () => { const linhas = lerListaQtd(t.value), box = ov.querySelector('#cl-prev'), ok = ov.querySelector('[data-cl="ok"]');
+      ok.disabled = !linhas.length;
+      if (!linhas.length) { box.innerHTML = ''; return; }
+      const tot = {}; QCAMPOS.forEach(([k]) => { tot[k] = linhas.reduce((s2, r) => s2 + r.q[k], 0); });
+      const usadas = QCAMPOS.filter(([k]) => tot[k] > 0);
+      box.innerHTML = `<div class="clprev"><table><thead><tr><th>Formando</th>${usadas.map(([, n]) => `<th class="n">${n}</th>`).join('')}<th></th></tr></thead><tbody>
+        ${linhas.map((r) => { const a = achaAluno(T, r.nome); return `<tr><td>${esc(r.nome)}${a && a.nome.trim() !== r.nome ? ` <small>→ ${esc(a.nome)}</small>` : ''}</td>${usadas.map(([k]) => `<td class="n">${r.q[k] || ''}</td>`).join('')}<td><span class="cltag ${a ? 'at' : 'nv'}">${a ? 'atualiza' : 'novo'}</span></td></tr>`; }).join('')}</tbody>
+        <tfoot><tr><td>${linhas.length} formando(s)</td>${usadas.map(([k]) => `<td class="n">${tot[k]}</td>`).join('')}<td></td></tr></tfoot></table></div>`; };
+    t.addEventListener('input', prev);
+  }
+  document.addEventListener('click', (e) => { const b = e.target.closest('[data-colarlista]'); if (b) { e.stopPropagation(); janelaColarLista(); } }, true);
+
   /* ===== aba Financeiro (resultado das turmas e parceiros), no mesmo estilo da Visão do mês ===== */
   /* parceiro padrão: na Cristiano Convites, as turmas de parceiro vêm do cerimonial OLIMPO */
   function parceiroPadrao() {

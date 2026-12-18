@@ -552,3 +552,11 @@ body.fin .relmodo input{margin:3px 0 0;width:auto}body.fin .relmodo span{display
 body.fin .relcols{margin:0 0 10px}body.fin .relcols>div{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:6px}
 body.fin .relcols label{display:flex;align-items:center;gap:6px;font-size:13px}body.fin .relcols input{width:auto;margin:0}
 body.fin .relcols small{color:var(--c-mu)}body.fin .relcols label.vazia{opacity:.55}
+/* colar lista de formandos */
+body.fin #cl-t{width:100%;box-sizing:border-box;font-size:13.5px;min-height:140px}
+body.fin .clprev{margin-top:10px;max-height:300px;overflow:auto;border:1px solid var(--c-bd);border-radius:var(--r-ctl)}
+body.fin .clprev table{width:100%;border-collapse:collapse;font-size:12.5px}
+body.fin .clprev th{position:sticky;top:0;background:var(--c-card2);text-align:left;padding:6px 8px;font-size:11px;color:var(--c-mu);text-transform:uppercase}
+body.fin .clprev td{padding:5px 8px;border-top:1px solid var(--c-bd)}body.fin .clprev .n{text-align:right}
+body.fin .clprev tfoot td{font-weight:700;background:var(--c-sunk)}body.fin .clprev small{color:var(--c-mu)}
+body.fin .cltag{font-size:10.5px;font-weight:700;border-radius:99px;padding:1px 8px}body.fin .cltag.nv{background:#12372b;color:#4BCE97}body.fin .cltag.at{background:#1b2a44;color:#93c5fd}
