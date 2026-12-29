@@ -517,6 +517,7 @@
      Os mesmos campos (os ids não mudam, o Salvar do Financeiro continua igual), organizados em blocos:
      Turma · Convites · Valores (com "registrar pagamento" com data) · Custos · Mais opções (recolhido). */
   let pgPend = [];   // pagamentos registrados na janela aberta, gravados ao Salvar
+  let parcLista = [], parcListaMudou = false;   // lista de formandos da turma de parceiro aberta
   function arrumarParc(dlg) {
     if (!dlg || dlg.dataset.arr) return; dlg.dataset.arr = '1'; pgPend = [];
     const fg = dlg.querySelector('.fg'); if (!fg) return;
@@ -531,6 +532,19 @@
     s5.className = 'psec pmais'; s5.innerHTML = '<summary>Mais opções <small>valor unitário, entrada combinada</small></summary><div class="psecg"></div>';
     pon(s1, [lab('p-nome'), lab('p-parc'), lab('p-data'), lab('p-ano'), lab('p-mes'), lab('p-ped')]);
     pon(s2, [lab('p-modelo'), lab('p-form'), lab('p-luxo'), lab('p-simp'), lab('p-foto'), lab('p-qtd'), calcBox]);
+    // lista de formandos da turma de parceiro (colada), guardada em p.listaQ; os totais vão para os campos acima
+    const pl = document.createElement('div'); pl.className = 'plista'; s2.querySelector('.psecg').appendChild(pl);
+    const pAtual = (S.parc || []).find((x) => modal && x.id === modal.id); parcLista = pAtual && Array.isArray(pAtual.listaQ) ? pAtual.listaQ.map((r) => Object.assign({}, r)) : []; parcListaMudou = false;
+    const pintaLista = () => { const n = parcLista.length;
+      pl.innerHTML = `<div class="plh"><b>Lista de formandos</b><small>${n ? n + ' formando(s)' + (parcListaMudou ? ' · grava ao Salvar' : '') : 'nenhuma lista ainda'}</small><span class="sp"></span>${n ? '<button type="button" class="btn ghost sm" data-pl="pdf">📄 Quantidades (PDF)</button>' : ''}<button type="button" class="btn sm" data-pl="colar">📋 Colar lista</button></div>
+        ${n ? `<details class="pld"><summary>Ver a lista</summary><table><thead><tr><th>Formando</th>${QCAMPOS.filter(([k]) => parcLista.some((r) => +r[k] > 0)).map(([, t]) => `<th class="n">${t}</th>`).join('')}<th></th></tr></thead><tbody>${parcLista.map((r, i) => `<tr><td>${esc(r.nome)}</td>${QCAMPOS.filter(([k]) => parcLista.some((x) => +x[k] > 0)).map(([k]) => `<td class="n">${+r[k] || ''}</td>`).join('')}<td><button type="button" class="kprx" data-pl="del" data-i="${i}" title="Tirar da lista">✕</button></td></tr>`).join('')}</tbody></table></details>` : ''}`; };
+    const totaisLista = () => { const set = (id, v) => { const e = dlg.querySelector('#' + id); if (e) e.value = v ? fmtV(v).replace(/,00$/, '') : ''; };
+      set('p-form', parcLista.length); ['luxo', 'simp', 'foto'].forEach((k) => set('p-' + k, parcLista.reduce((t, r) => t + (+r[k] || 0), 0))); };
+    pl.addEventListener('click', (e) => { const b = e.target.closest('[data-pl]'); if (!b) return; e.stopPropagation();
+      if (b.dataset.pl === 'del') { parcLista.splice(+b.dataset.i, 1); parcListaMudou = true; totaisLista(); return pintaLista(); }
+      if (b.dataset.pl === 'pdf') return pdfQtdLista((dlg.querySelector('#p-nome') || {}).value || 'Turma de parceiro', (dlg.querySelector('#p-parc') || {}).value || '', parcLista, b);
+      colarNaParc(() => { parcListaMudou = true; totaisLista(); pintaLista(); }); });
+    pintaLista();
     pon(s3, [lab('p-total'), lab('p-rec')]);
     const res = document.createElement('div'); res.className = 'pres'; s3.querySelector('.psecg').appendChild(res);
     const pg = document.createElement('div'); pg.className = 'ppg';
@@ -562,6 +576,7 @@
   new MutationObserver(() => { const d = document.querySelector('.ov .dlg.pt'); if (d) arrumarParc(d); }).observe(document.body, { childList: true, subtree: true });
   // ao Salvar: cada pagamento vira entrada no dia dele (e não de novo pela comparação automática)
   window.__pgtoSalvar = (p) => {
+    if (p && parcListaMudou) { p.listaQ = parcLista.map((r) => ({ nome: r.nome, luxo: +r.luxo || 0, simp: +r.simp || 0, foto: +r.foto || 0, qv: +r.qv || 0, qf: +r.qf || 0 })); parcListaMudou = false; }
     if (!p || !pgPend.length) return;
     const c = cx(), chave = 'pc:' + p.id, desc = (p.nome || 'Turma de parceiro') + ' · ' + String(p.parceiro || 'parceiro').trim();
     p.pgts = (p.pgts || []).concat(pgPend.map((x) => ({ v: x.v, d: x.d })));
@@ -625,6 +640,48 @@
     t.addEventListener('input', prev);
   }
   document.addEventListener('click', (e) => { const b = e.target.closest('[data-colarlista]'); if (b) { e.stopPropagation(); janelaColarLista(); } }, true);
+  // turma de parceiro: a mesma leitura; quem já está na lista (pelo nome) é atualizado, os outros entram
+  function colarNaParc(pronto) {
+    const sa = (x) => String(x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim();
+    const acha = (nome) => { const n = sa(nome), ex = parcLista.filter((r) => sa(r.nome) === n); if (ex.length === 1) return ex[0]; const c = parcLista.filter((r) => sa(r.nome).startsWith(n + ' ')); return c.length === 1 ? c[0] : null; };
+    const fundo = document.createElement('div'); fundo.className = 'ov'; fundo.style.zIndex = 80;
+    fundo.innerHTML = `<div class="dlg vmdlg"><h2>📋 Colar lista de formandos</h2><div class="sub">Um formando por linha, com as quantidades: <i>Ana 10 luxos e 10 simples</i>. Também entende foto, vegetal e foto família.</div>
+      <textarea id="clp-t" rows="8" placeholder="Alba 10 luxos e 10 simples&#10;Enzo 4 luxos 0 simples"></textarea>
+      <label class="relop" style="margin-top:8px"><input type="checkbox" id="clp-soma"> Somar às quantidades de quem já está na lista <small>(desmarcado: substitui)</small></label>
+      <div id="clp-prev"></div><div class="acts"><button class="btn ghost" data-clp="x">Cancelar</button><button class="btn" data-clp="ok" disabled>Aplicar na lista</button></div></div>`;
+    document.body.appendChild(fundo);
+    const t = fundo.querySelector('#clp-t'); setTimeout(() => t.focus(), 40);
+    t.addEventListener('input', () => { const ls = lerListaQtd(t.value), box = fundo.querySelector('#clp-prev'); fundo.querySelector('[data-clp="ok"]').disabled = !ls.length;
+      if (!ls.length) { box.innerHTML = ''; return; } const us = QCAMPOS.filter(([k]) => ls.some((r) => r.q[k] > 0));
+      box.innerHTML = `<div class="clprev"><table><thead><tr><th>Formando</th>${us.map(([, n]) => `<th class="n">${n}</th>`).join('')}<th></th></tr></thead><tbody>${ls.map((r) => `<tr><td>${esc(r.nome)}</td>${us.map(([k]) => `<td class="n">${r.q[k] || ''}</td>`).join('')}<td><span class="cltag ${acha(r.nome) ? 'at' : 'nv'}">${acha(r.nome) ? 'atualiza' : 'novo'}</span></td></tr>`).join('')}</tbody>
+        <tfoot><tr><td>${ls.length} formando(s)</td>${us.map(([k]) => `<td class="n">${ls.reduce((s2, r) => s2 + r.q[k], 0)}</td>`).join('')}<td></td></tr></tfoot></table></div>`; });
+    fundo.addEventListener('click', (e) => { const b = e.target.closest('[data-clp]'); if (e.target === fundo || (b && b.dataset.clp === 'x')) { fundo.remove(); return; } if (!b || b.dataset.clp !== 'ok') return;
+      const soma = fundo.querySelector('#clp-soma').checked;
+      lerListaQtd(t.value).forEach((r) => { let a = acha(r.nome); if (!a) { a = { nome: r.nome, luxo: 0, simp: 0, foto: 0, qv: 0, qf: 0 }; parcLista.push(a); }
+        QCAMPOS.forEach(([k]) => { if (soma) a[k] = (+a[k] || 0) + r.q[k]; else if (r.q[k] || k === 'luxo' || k === 'simp') a[k] = r.q[k]; }); });
+      parcLista.sort((x, y) => String(x.nome).localeCompare(String(y.nome), 'pt-BR', { sensitivity: 'base' }));
+      fundo.remove(); pronto(); });
+  }
+  // PDF só com as quantidades de uma lista (turma de parceiro)
+  async function pdfQtdLista(nome, parceiro, rows, btn) {
+    const cols = QCAMPOS.filter(([k]) => rows.some((r) => +r[k] > 0)), soma = (k) => rows.reduce((t, r) => t + (+r[k] || 0), 0), hoje = new Date().toLocaleDateString('pt-BR');
+    const lista = rows.slice().sort((x, y) => String(x.nome).localeCompare(String(y.nome), 'pt-BR', { sensitivity: 'base' }));
+    const html = `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>${esc(nome)}</title><style>
+      @page{size:A4;margin:14mm 12mm}*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}body{font:11px/1.35 "Segoe UI",Helvetica,Arial,sans-serif;color:#1c2b33;margin:0}
+      ${CAB_CSS}.top{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:3px solid #2DB5AE;padding-bottom:10px;margin-bottom:14px}
+      .marca{font-size:18px;font-weight:800;color:#147a74}.marca small{display:block;font-size:10px;font-weight:600;color:#6b7f88;letter-spacing:1.4px;text-transform:uppercase}.tt{text-align:right}.tt b{display:block;font-size:16px}.tt span{color:#6b7f88}
+      .res{display:grid;grid-template-columns:repeat(${Math.min(6, cols.length + 1)},1fr);gap:8px;margin-bottom:14px}.res div{border:1px solid #dbe5e7;border-radius:8px;padding:8px 10px}.res small{display:block;color:#6b7f88;font-size:9.5px;text-transform:uppercase;letter-spacing:.8px}.res b{font-size:14px}
+      table{width:100%;border-collapse:collapse}thead{display:table-header-group}tr{page-break-inside:avoid}th{background:#eef4f5;color:#40565f;font-size:9.5px;text-transform:uppercase;letter-spacing:.6px;text-align:left;padding:6px;border-bottom:2px solid #c9d8db}
+      td{padding:5px 6px;border-bottom:1px solid #e3eaec}td.i{color:#8a9aa2;width:24px}.c{text-align:center}tfoot td{font-weight:700;background:#eef4f5;border-top:2px solid #c9d8db}.rod{margin-top:14px;color:#8a9aa2;font-size:9.5px;display:flex;justify-content:space-between}
+    </style></head><body>${cabHtml()}<div class="top"><div class="marca">${S.pdfCab ? '<small>Quantidades da turma</small>' : 'Cristiano Convites<small>Quantidades da turma</small>'}</div><div class="tt"><b>${esc(nome)}</b><span>${parceiro ? esc(parceiro) + ' · ' : ''}emitido em ${hoje}</span></div></div>
+      <div class="res"><div><small>Formandos</small><b>${lista.length}</b></div>${cols.map(([k, t]) => `<div><small>${t}</small><b>${soma(k)}</b></div>`).join('')}</div>
+      <table><thead><tr><th>#</th><th>Formando</th>${cols.map(([, t]) => `<th class="c">${t}</th>`).join('')}</tr></thead><tbody>${lista.map((r, i) => `<tr><td class="i">${i + 1}</td><td>${esc(r.nome)}</td>${cols.map(([k]) => `<td class="c">${+r[k] || ''}</td>`).join('')}</tr>`).join('')}</tbody>
+      <tfoot><tr><td></td><td>Total</td>${cols.map(([k]) => `<td class="c">${soma(k)}</td>`).join('')}</tr></tfoot></table>
+      <div class="rod"><span>Cristiano Convites</span><span>${esc(nome)} · ${hoje}</span></div></body></html>`;
+    const txt = btn ? btn.textContent : ''; if (btn) { btn.disabled = true; btn.textContent = 'Gerando…'; }
+    try { const r = await window.api.gerarPdf(html, 'Quantidades ' + String(nome).replace(/[\\/:*?"<>|]+/g, '-') + ' ' + hoje.replace(/\//g, '-') + '.pdf', 'Salvar quantidades em PDF'); if (r && !r.ok && !r.canceled) alert(r.error || 'Não foi possível gerar o PDF.'); }
+    finally { if (btn) { btn.disabled = false; btn.textContent = txt; } }
+  }
 
   /* ===== aba Financeiro (resultado das turmas e parceiros), no mesmo estilo da Visão do mês ===== */
   /* parceiro padrão: na Cristiano Convites, as turmas de parceiro vêm do cerimonial OLIMPO */
