@@ -1002,19 +1002,32 @@
   // formandos: compara o valor pago de quando o campo foi aberto com o de quando foi confirmado
   let pg0 = null;
   const alunoDe = (t) => { const T = typeof turmaLista === 'function' ? turmaLista() : null, id = +String(t.dataset.la).split('|')[0]; return T ? [T, T.alunos.find((a) => a.id === id)] : []; };
-  document.addEventListener('focusin', (e) => { const t = e.target; if (!t.dataset || !t.dataset.la) return; const [, a] = alunoDe(t); pg0 = a ? { id: a.id, v: +a.pago || 0 } : null; });
+  document.addEventListener('focusin', (e) => { const t = e.target; if (!t.dataset || !t.dataset.la) return; const [, a] = alunoDe(t); pg0 = a ? { id: a.id, v: (+a.ent || 0) + (+a.pago || 0) } : null; });
   document.addEventListener('change', (e) => {
     const t = e.target; if (!t.dataset || !t.dataset.la || !pg0) return;
     const [T, a] = alunoDe(t); if (!a || a.id !== pg0.id) return;
-    const d = r2((+a.pago || 0) - pg0.v); pg0.v = +a.pago || 0;
+    const v = (+a.ent || 0) + (+a.pago || 0), d = r2(v - pg0.v); pg0.v = v;   // entrada também é dinheiro recebido
     if (Math.abs(d) > 0.005) { autoEntrada('al:' + T.id + ':' + a.id, 'turmas', (String(a.nome || '').trim() || 'Formando') + ' · ' + nomeT(T), d); save(); }
   });
+  /* 1.2.45: a entrada passou a contar como recebida (restante = valor − entrada − valor pago).
+     Antes, digitar a entrada copiava o valor para o "Valor pago" (que era o total recebido, com a entrada).
+     Onde o valor pago já inclui a entrada (pago >= entrada), ele fica só com o que veio depois dela:
+     o restante dessas pessoas não muda. Quem tinha entrada e o valor pago vazio passa a ter a entrada descontada. */
+  function entradaMig() {
+    if (S.entMig1245) return false; S.entMig1245 = true;
+    (S.turmas || []).forEach((T) => { (T.alunos || []).forEach((a) => {
+      const e = +a.ent || 0, p = +a.pago || 0; if (e <= 0 || p <= 0) return;
+      if (p >= e - 0.005) a.pago = r2(Math.max(0, p - e));
+    }); syncT(T); });
+    return true;
+  }
   function ligarAuto() {
     if (typeof window.save !== 'function' || window.save.__auto) return;
     const save0 = window.save;
     window.save = function () { try { comparar(); } catch (er) {} return save0.apply(this, arguments); };
     window.save.__auto = true;
     try { foto = tirar(); } catch (er) {}
+    try { if (entradaMig()) save(); } catch (er) {}
     try { parceirosAntigos(); } catch (er) {}
     try { if (lancAntigos()) save(); } catch (er) {}
   }
