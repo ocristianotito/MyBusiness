@@ -463,7 +463,8 @@
     return { valor: Math.round(valor * 100) / 100, data: isoV(data), cands: cands.slice(0, 8), turmaDita };
   }
   function janelaVoz() {
-    dialog(`<h2>🎤 Lançar pagamento</h2><div class="sub">Fale ou escreva. No Windows, aperte <b>Win + H</b> para ligar o ditado (no Mac, aperte <b>Fn</b> duas vezes).</div>
+    dialog(`<h2>🎤 Lançar pagamento</h2><div class="sub">Fale ou escreva. No Windows, aperte <b>Win + H</b> para ligar o ditado (no Mac, aperte <b>Fn</b> duas vezes).
+        Para lançar <b>vários de uma vez</b>, cole um pagamento por linha (ex.: <i>Bruna Laranjeira 480 12/12/2026</i>).</div>
       <textarea id="voz-t" rows="3" placeholder="Ex.: Ana Karolina pagou 250 hoje · Rebeca da turma Sistema pagou 124,69 ontem · Heder pagou 300 dia 2"></textarea>
       <div class="vozbtns"><button class="btn" data-vz="ok">Entender</button></div>
       <div id="voz-r"></div>
@@ -471,10 +472,14 @@
       const b = e.target.closest('[data-vz]'); if (!b) return;
       if (b.dataset.vz === 'ok') return mostrar();
       if (b.dataset.vz === 'grava') return gravar();
+      if (b.dataset.vz === 'gravatodos') return gravarTodos();
     });
     const caixa = ov && ov.querySelector('#voz-t'); if (caixa) { setTimeout(() => caixa.focus(), 40); caixa.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); e.stopPropagation(); mostrar(); } }); }
-    let achado = null;
+    let achado = null, varios = null;
     function mostrar() {
+      const linhas = String((ov.querySelector('#voz-t') || {}).value || '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+      if (linhas.length > 1) return mostrarVarios(linhas);
+      varios = null;
       const r = entenderFrase((ov.querySelector('#voz-t') || {}).value || ''), box = ov.querySelector('#voz-r'); achado = r;
       const opt = (c, i) => `<option value="${i}">${esc(c.nome)} · ${c.k === 'a' ? esc(nomeT(c.T)) + (c.T.lista ? ' (' + esc(c.T.lista) + ')' : '') : 'turma de parceiro'}</option>`;
       box.innerHTML = `<div class="vozres">${r.cands.length ? '' : '<p class="err">Não achei o formando. Escreva o nome como está na lista (ex.: "Ana Karolina pagou 250").</p>'}
@@ -486,9 +491,38 @@
         if (c.k === 'a') { const l = lcalc(c.T, c.a); el.innerHTML = `Já pago: <b>${BRL(l.pago)}</b> de ${BRL(l.vf)} · falta ${BRL(Math.max(0, l.rest))}`; } else el.innerHTML = `Já recebido: <b>${BRL(+c.p.rec || 0)}</b> de ${BRL(+c.p.total || 0)}`; };
       const sel = ov.querySelector('#voz-q'); if (sel) sel.addEventListener('change', info); info();
     }
+    // várias linhas: uma prévia com quem pagou, valor e data de cada uma; "Registrar todos" grava de uma vez
+    const jaLancado = (c, v, d) => { if (!c || c.k !== 'a' || !d) return false; const [, am, ad] = d.split('-'), fmt = v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      return String((c.a.cm && c.a.cm.pago) || '').split('\n').some((l) => l.trim() === ad + '/' + am + ' - ' + fmt); };
+    function mostrarVarios(linhas) {
+      varios = linhas.map((l) => ({ l, r: entenderFrase(l) }));
+      const opt = (c, i) => `<option value="${i}">${esc(c.nome)} · ${c.k === 'a' ? esc(nomeT(c.T)) : 'parceiro'}</option>`;
+      ov.querySelector('#voz-r').innerHTML = `<div class="vozres vozlote"><table><thead><tr><th>Linha colada</th><th>Quem pagou</th><th class="n">Valor (R$)</th><th>Data</th><th></th></tr></thead><tbody>${varios.map(({ l, r }, i) => {
+        const dup = r.cands.length && jaLancado(r.cands[0], r.valor, r.data);
+        return `<tr data-vl="${i}"><td class="vl">${esc(l)}</td><td><select data-vq>${r.cands.map(opt).join('')}<option value="-1"${r.cands.length && !dup ? '' : ' selected'}>— não lançar —</option></select></td>
+          <td><input data-vv inputmode="decimal" value="${r.valor ? fmtV(r.valor) : ''}"></td><td><input data-vd type="date" value="${r.data}"></td>
+          <td>${!r.cands.length ? '<span class="cltag nv">não achei</span>' : dup ? '<span class="cltag at" title="Já existe um pagamento com esse valor e data na observação do formando">já lançado?</span>' : ''}</td></tr>`; }).join('')}</tbody></table>
+        <p class="note">Confira quem pagou em cada linha. Linhas em "— não lançar —" ficam de fora.</p>
+        <div class="vozbtns"><button class="btn" data-vz="gravatodos">Registrar todos</button></div></div>`;
+    }
+    function gravarTodos() {
+      if (!varios) return; let n = 0, tot = 0; const faltam = [];
+      ov.querySelectorAll('[data-vl]').forEach((tr) => { const it = varios[+tr.dataset.vl], q = +tr.querySelector('[data-vq]').value; if (q < 0) return;
+        const c = it.r.cands[q], v = parseV(tr.querySelector('[data-vv]').value), d = tr.querySelector('[data-vd]').value;
+        if (!c || !(v > 0) || !d) { faltam.push(it.l); return; } registrar(c, v, d); n++; tot += v; });
+      save(); render();
+      ov.querySelector('#voz-r').innerHTML = `<p class="vozok">✓ ${n} pagamento(s) registrado(s), total de <b>${BRL(r2(tot))}</b>.</p>${faltam.length ? `<p class="err">Sem valor ou data (não lançados): ${faltam.map(esc).join(' · ')}</p>` : ''}`;
+      varios = null; const t = ov.querySelector('#voz-t'); if (t) t.value = '';
+    }
     function gravar() {
       const c = achado && achado.cands[+(ov.querySelector('#voz-q') || {}).value]; const v = parseV((ov.querySelector('#voz-v') || {}).value), d = (ov.querySelector('#voz-d') || {}).value;
       if (!c) return; if (!(v > 0)) { alert('Informe o valor.'); return; } if (!d) { alert('Informe a data.'); return; }
+      const dm = registrar(c, v, d);
+      save(); render();
+      ov.querySelector('#voz-r').innerHTML = `<p class="vozok">✓ Registrado: <b>${BRL(v)}</b> de <b>${esc(c.nome)}</b> em ${dm}.</p>`;
+      const t = ov.querySelector('#voz-t'); if (t) { t.value = ''; t.focus(); }
+    }
+    function registrar(c, v, d) {
       const [ay, am, ad] = d.split('-').map(Number), mesD = ay + '-' + String(am).padStart(2, '0'), dm = String(ad).padStart(2, '0') + '/' + String(am).padStart(2, '0'), cxx = cx();
       const fmt = v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
       let chave, grupo, desc;
@@ -506,9 +540,7 @@
       if (ja) ja.valor = r2((+ja.valor || 0) + v);
       else cxx.mov.push({ id: uid(), tipo: 'e', grupo, desc, valor: v, dia: ad, mes: mesD, pago: true, turmaId: c.k === 'a' ? c.T.id : '', cat: c.k === 'a' ? 'Turma' : 'Parceiro', auto: chave });
       if (foto) foto = tirar();   // já lançado aqui: a comparação automática não lança de novo
-      save(); render();
-      ov.querySelector('#voz-r').innerHTML = `<p class="vozok">✓ Registrado: <b>${BRL(v)}</b> de <b>${esc(c.nome)}</b> em ${dm}.</p>`;
-      const t = ov.querySelector('#voz-t'); if (t) { t.value = ''; t.focus(); }
+      return dm;
     }
   }
   document.addEventListener('click', (e) => { const b = e.target.closest('[data-voz]'); if (b) { e.stopPropagation(); janelaVoz(); } }, true);

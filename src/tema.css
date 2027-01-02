@@ -567,3 +567,13 @@ body.fin .pld{margin-top:8px}body.fin .pld summary{cursor:pointer;font-size:12px
 body.fin .pld table{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:6px}body.fin .pld th{text-align:left;font-size:11px;color:var(--c-mu);padding:4px 6px}
 body.fin .pld td{padding:3px 6px;border-top:1px solid var(--c-bd)}body.fin .pld .n{text-align:right}
 body.fin #clp-t{width:100%;box-sizing:border-box;font-size:13.5px;min-height:140px}
+/* lançar vários pagamentos de uma vez */
+body.fin .dlg:has(.vozlote){width:min(1100px,96vw);max-width:96vw}
+body.fin .vozlote{max-height:56vh;overflow:auto}
+body.fin .vozlote table{width:100%;border-collapse:collapse;font-size:12.5px}
+body.fin .vozlote th{text-align:left;font-size:11px;color:var(--c-mu);padding:4px 6px;position:sticky;top:0;background:var(--c-sunk)}
+body.fin .vozlote td{padding:4px 6px;border-top:1px solid var(--c-bd);vertical-align:middle}
+body.fin .vozlote td.vl{color:var(--c-mu);max-width:260px}
+body.fin .vozlote select{min-width:220px;max-width:300px}
+body.fin .vozlote input[data-vv]{width:100px;text-align:right}
+body.fin .vozlote input[data-vd]{width:140px}
